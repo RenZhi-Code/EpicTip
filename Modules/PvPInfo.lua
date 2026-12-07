@@ -28,36 +28,12 @@ local function ReadSelf(bracket)
     return rating, played, won
 end
 
-local function ReadInspect(bracket)
-    return GetInspectArenaData(bracket)
-end
-
--- inspect results per guid, filled when INSPECT_HONOR_UPDATE answers our request
-local inspectCache = {}
-local inspectCacheSize = 0
-
-function PvPInfo.OnInspectHonorUpdate()
-    local guid = ET.Tooltip.inspectedGUID
-    if not guid or not HasInspectHonorData() then return end
-    local ok, data = pcall(CollectRatings, ReadInspect)
-    if not ok or not data then return end
-    if not inspectCache[guid] then
-        inspectCacheSize = inspectCacheSize + 1
-        if inspectCacheSize > 200 then
-            wipe(inspectCache)
-            inspectCacheSize = 1
-        end
-    end
-    inspectCache[guid] = data
-end
-
+-- only your own ratings: the honor-data calls for other players don't exist on
+-- retail (warcraft.wiki.gg, checked 07.12.26)
 function PvPInfo.GetPvPRating(unit)
-    if UnitIsUnit(unit, "player") then
-        local ok, data = pcall(CollectRatings, ReadSelf)
-        return ok and data or nil
-    end
-    local guid = UnitGUID(unit)
-    if guid and not IsSecret(guid) then return inspectCache[guid] end
+    if not UnitIsUnit(unit, "player") then return nil end
+    local ok, data = pcall(CollectRatings, ReadSelf)
+    return ok and data or nil
 end
 
 function PvPInfo.AddToTooltip(tooltip, unit)

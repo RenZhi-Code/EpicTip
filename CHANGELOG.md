@@ -10,7 +10,9 @@
 - Turning EpicTip off now stops all of its event handling, not just the tooltip changes
 - Stat weights used the first spec of your class instead of your current spec
 - Classic clients no longer error when an item tooltip asks for stat values
-- PvP ratings on another player's tooltip could show the last inspected player's ratings
+- PvP ratings are shown on your own tooltip only; the game doesn't give addons other players' ratings on Retail
+- Mythic+ rating now shows for other players, not just yourself
+- Item stat comparison works on Classic Era, TBC and Mists
 - Extra tooltip lines (M+, PvP, item level) could vanish after an inspect finished
 - Keystone rewards for keys above +10 now use the +10 values instead of showing nothing
 - Equipped item comparison now updates when you change gear

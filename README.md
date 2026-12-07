@@ -1,6 +1,6 @@
 # EpicTip
 
-EpicTip adds useful information to World of Warcraft's tooltips and lets you choose how they look and where they appear. It shows a player's item level, spec and role, their buffs and debuffs, and who in your group is targeting them. On Retail it also shows Mythic+ and PvP ratings and the mount a player is riding. Type `/et` to open the settings. The first page is an overview of every feature, showing whether each one is on or off. Click a line to jump straight to its settings.
+EpicTip adds useful information to World of Warcraft's tooltips and lets you choose how they look and where they appear. It shows a player's item level, spec and role, their buffs and debuffs, and who in your group is targeting them. On Retail it also shows Mythic+ ratings, your own PvP ratings, and the mount a player is riding. Type `/et` to open the settings. The first page is an overview of every feature, showing whether each one is on or off. Click a line to jump straight to its settings.
 
 It runs on Retail, WoW Forever and the Classic versions (Classic Era, TBC, Wrath and Mists). Features that need something a version of the game doesn't have, such as Mythic+ on Classic, are only offered where they work. On Forever, the spec shown is your main talent tree with the points spent in each tree.
 
@@ -18,7 +18,7 @@ It runs on Retail, WoW Forever and the Classic versions (Classic Era, TBC, Wrath
 ## Retail extras
 
 - Mythic+ rating, coloured by bracket, shown as the score, the highest key, both, or in detail with runs completed and success rate. Your seasonal title and the points to your next reward are included.
-- PvP ratings for each bracket with the season's wins and losses, your rank, and the points to the next one.
+- Your own PvP ratings for each bracket, with the season's wins and losses, your rank, and the points to the next one.
 - The mount a player is riding: its name, type and source, whether you have it, and the drop rate for some rare mounts.
 
 ## Items

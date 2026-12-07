@@ -1,6 +1,8 @@
 local addonName, ET = ...
-local GetItemInfo = C_Item and C_Item.GetItemInfo or GetItemInfo
-local GetDetailedItemLevelInfo = C_Item and C_Item.GetDetailedItemLevelInfo or GetDetailedItemLevelInfo
+local GetItemInfo = C_Item.GetItemInfo
+local GetDetailedItemLevelInfo = C_Item.GetDetailedItemLevelInfo
+-- C_Item.GetItemStats is retail and forever only; the classic clients have the global
+local GetItemStats = C_Item.GetItemStats or GetItemStats
 
 ET.ItemInfo = ET.ItemInfo or {}
 local ItemInfo = ET.ItemInfo
@@ -79,7 +81,7 @@ end
 local allStats = {}
 
 function ItemInfo:ShowDetailedComparison(tooltip, itemLink, itemEquipLoc)
-    local itemStats = C_Item.GetItemStats(itemLink)
+    local itemStats = GetItemStats(itemLink)
     if not itemStats then return end
 
     tooltip:AddLine(" ", 1, 1, 1)
@@ -91,7 +93,7 @@ function ItemInfo:ShowDetailedComparison(tooltip, itemLink, itemEquipLoc)
         return
     end
 
-    local equippedStats = C_Item.GetItemStats(equippedLink)
+    local equippedStats = GetItemStats(equippedLink)
     if not equippedStats then
         tooltip:AddLine("|cFFFFD700Comparison:|r", 1, 1, 1)
         tooltip:AddLine("|cff999999Unable to get equipped item stats|r", 0.6, 0.6, 0.6)
@@ -174,7 +176,7 @@ end
 local function ItemLevelOf(link)
     local ok, level = pcall(C_Item.GetDetailedItemLevelInfo, link)
     if ok and level and level > 0 then return level end
-    local okStats, stats = pcall(C_Item.GetItemStats, link)
+    local okStats, stats = pcall(GetItemStats, link)
     if okStats and stats and stats.ITEM_MOD_ITEM_LEVEL then return stats.ITEM_MOD_ITEM_LEVEL end
 end
 

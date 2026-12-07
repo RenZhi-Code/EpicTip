@@ -100,9 +100,6 @@ function ET:RefreshConfig()
 end
 
 local runtimeEvents = { "INSPECT_READY", "PLAYER_TARGET_CHANGED", "UPDATE_MOUSEOVER_UNIT" }
-if ET.APICompatibility.isRetail and RequestInspectHonorData then
-    runtimeEvents[#runtimeEvents + 1] = "INSPECT_HONOR_UPDATE"
-end
 
 -- addon off means no tooltip events at all
 function ET:RefreshRuntime()

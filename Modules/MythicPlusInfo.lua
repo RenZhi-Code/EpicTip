@@ -37,15 +37,10 @@ local function Summarize(summary)
     return (result.score or result.highestKey) and result or nil
 end
 
--- yourself is looked up by unit token, everyone else by guid
+-- takes a unit token only, for yourself and for other players
 function MythicPlusInfo.GetMythicPlusRating(unit)
     if not UnitIsPlayer(unit) then return nil end
-    local key = "player"
-    if not UnitIsUnit(unit, "player") then
-        key = UnitGUID(unit)
-        if not key or IsSecret(key) then return nil end
-    end
-    local ok, summary = pcall(C_PlayerInfo.GetPlayerMythicPlusRatingSummary, key)
+    local ok, summary = pcall(C_PlayerInfo.GetPlayerMythicPlusRatingSummary, unit)
     return ok and Summarize(summary) or nil
 end
 

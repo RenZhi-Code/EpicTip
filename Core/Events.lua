@@ -8,11 +8,6 @@ function ET:INSPECT_READY(event, guid)
     ET.Tooltip.OnInspectReady(guid)
 end
 
-function ET:INSPECT_HONOR_UPDATE()
-    ET.PvPInfo.OnInspectHonorUpdate()
-    ET.Tooltip.OnInspectHonorUpdate()
-end
-
 function ET:PLAYER_TARGET_CHANGED()
     ET.Utils:ClearPendingInspects()
 end

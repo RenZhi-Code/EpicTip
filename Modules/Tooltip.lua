@@ -1,5 +1,5 @@
 local addonName, ET = ...
-local GetItemInfo = C_Item and C_Item.GetItemInfo or GetItemInfo
+local GetItemInfo = C_Item.GetItemInfo
 
 local Tooltip = {}
 ET.Tooltip = Tooltip
@@ -234,9 +234,6 @@ local function RequestInspect(unit)
     ET.Utils:TrackInspectRequest(guid)
     Tooltip.inspectedGUID = guid
     NotifyInspect(unit)
-    if EpicTipDB.showPvPRating and RequestInspectHonorData then
-        pcall(RequestInspectHonorData)
-    end
 end
 
 local function HasLine(tooltip, label)
@@ -594,15 +591,6 @@ function Tooltip.OnInspectReady(guid)
     StoreInspect(guid, ET.Utils:GetSpec(unit), ET.Utils:GetRole(unit), InspectItemLevel(unit))
 
     if GameTooltip:IsShown() and SafeGUID(SafeGetUnit(GameTooltip) or "none") == guid then
-        ET.TooltipState:Clear(GameTooltip)
-        pcall(GameTooltip.SetUnit, GameTooltip, unit)
-    end
-end
-
-function Tooltip.OnInspectHonorUpdate()
-    if not GameTooltip:IsShown() then return end
-    local unit = SafeGetUnit(GameTooltip)
-    if unit and UnitExists(unit) then
         ET.TooltipState:Clear(GameTooltip)
         pcall(GameTooltip.SetUnit, GameTooltip, unit)
     end
