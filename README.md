@@ -75,4 +75,4 @@ Download the latest release and unzip it into your `Interface\AddOns` folder, so
 
 ## Licence
 
-All rights reserved. You are welcome to download and use the addon, but please do not copy, change or re-upload it without permission.
+All rights reserved. You are welcome to download and use the addon, but please do not copy, change or re-upload it without permission. See the LICENSE file for the details.

@@ -141,7 +141,7 @@ function Config.GetFeaturesConfig()
                 order = 2,
             },
             showAuras = {
-                name = L["Show Buffs/Debuffs"] or "Show Buffs/Debuffs",
+                name = L["Show Buffs/Debuffs"],
                 desc = "Display buff and debuff icons on unit tooltips. Shows active auras with their icons for quick assessment of the unit's current state.",
                 type = "toggle",
                 order = 3,
@@ -153,7 +153,7 @@ function Config.GetFeaturesConfig()
                 end,
             },
             showBuffs = {
-                name = L["Show Buffs"] or "Show Buffs",
+                name = L["Show Buffs"],
                 desc = "Display beneficial auras (buffs) on the tooltip.",
                 type = "toggle",
                 order = 4,
@@ -165,7 +165,7 @@ function Config.GetFeaturesConfig()
                 end,
             },
             showDebuffs = {
-                name = L["Show Debuffs"] or "Show Debuffs",
+                name = L["Show Debuffs"],
                 desc = "Display harmful auras (debuffs) on the tooltip.",
                 type = "toggle",
                 order = 5,
@@ -177,7 +177,7 @@ function Config.GetFeaturesConfig()
                 end,
             },
             showOnlyMyAuras = {
-                name = L["Only Show My Auras"] or "Only Show My Auras",
+                name = L["Only Show My Auras"],
                 desc = "Only display buffs and debuffs that you cast. Useful for tracking your own contributions in group content.",
                 type = "toggle",
                 order = 6,
@@ -189,7 +189,7 @@ function Config.GetFeaturesConfig()
                 end,
             },
             maxAurasDisplay = {
-                name = L["Max Auras Displayed"] or "Max Auras Displayed",
+                name = L["Max Auras Displayed"],
                 desc = "Maximum number of buff/debuff icons to show per category. Higher values may extend tooltip length.",
                 type = "range",
                 order = 7,
@@ -203,7 +203,7 @@ function Config.GetFeaturesConfig()
                 end,
             },
             auraIconSize = {
-                name = L["Aura Icon Size"] or "Aura Icon Size",
+                name = L["Aura Icon Size"],
                 desc = "Size of buff/debuff icons in pixels.",
                 type = "range",
                 order = 8,
@@ -223,7 +223,7 @@ function Config.GetFeaturesConfig()
                 order = 10,
             },
             showPlayerStatus = {
-                name = L["Show AFK/DND Status"] or "Show AFK/DND Status",
+                name = L["Show AFK/DND Status"],
                 desc = "Display player status indicators such as AFK (Away From Keyboard), DND (Do Not Disturb), Offline, Dead, or Ghost status.",
                 type = "toggle",
                 order = 11,
@@ -235,7 +235,7 @@ function Config.GetFeaturesConfig()
                 end,
             },
             showRaidIcon = {
-                name = L["Show Raid Target Icon"] or "Show Raid Target Icon",
+                name = L["Show Raid Target Icon"],
                 desc = "Display the raid target marker (skull, X, moon, etc.) assigned to the unit. Helpful for quickly identifying marked targets.",
                 type = "toggle",
                 order = 12,
@@ -247,7 +247,7 @@ function Config.GetFeaturesConfig()
                 end,
             },
             showTargetedBy = {
-                name = L["Show 'Targeted By'"] or "Show 'Targeted By'",
+                name = L["Show 'Targeted By'"],
                 desc = "Display which party or raid members are currently targeting this unit. Very useful for tanks to see threat distribution and healers to coordinate healing assignments.",
                 type = "toggle",
                 order = 13,
