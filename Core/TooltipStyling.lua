@@ -1,138 +1,67 @@
 local addonName, ET = ...
 
--- Tooltip Styling Module - Extracted from bloated Tooltip.lua
--- Handles background, border, and visual styling following WoW 11.2 standards
---
--- TAINT-SAFE: This module NEVER writes custom properties to Blizzard tooltip frames.
--- All styling frame references are stored in private module-level lookup tables
--- keyed by tostring(tooltip). This prevents tainting GameTooltip which would cause
--- Blizzard's SetWatch() on GameTooltipStatusBar to fail with "Lua Taint: EpicTip".
-
+-- styling frames are kept in our own table, never written onto blizzard's tooltip
 ET.TooltipStyling = ET.TooltipStyling or {}
 local TooltipStyling = ET.TooltipStyling
 
--- TAINT-SAFE: Private lookup tables for styling state.
--- These persist across tooltip hide/show cycles (the child frames we create are
--- parented to the tooltip and survive hide/show). Using external tables instead of
--- writing tooltip.epicTipStyling / tooltip.epicTipStylingHooked to the frame.
-local stylingFrames = {}  -- tostring(tooltip) -> { bgFrame, borderFrame, bgTexture, borders, isPooled }
-local stylingHooked = {}  -- tostring(tooltip) -> true (OnSizeChanged hook installed)
+local IsSecret = ET.IsSecret
 
--- Simple styling system for tooltips using modern WoW frame creation
-function TooltipStyling:ApplyModernStyling(tooltip, bgColor, borderColor, opacity)
-    if not tooltip then return end
+local stylingFrames = {}
+local SIDES = { "top", "bottom", "left", "right" }
 
-    -- Ensure we have valid color parameters with fallbacks
-    bgColor = bgColor or { r = 0, g = 0, b = 0, a = 0.8 }
-    borderColor = borderColor or { r = 0.3, g = 0.3, b = 0.4, a = 1.0 }
-    opacity = opacity or 0.8
-
-    -- Validate color table structure
-    if type(bgColor) ~= "table" or not bgColor.r then
-        bgColor = { r = 0, g = 0, b = 0, a = 0.8 }
+local function HideNineSlice(tooltip)
+    if tooltip.NineSlice then
+        pcall(function()
+            tooltip.NineSlice:SetAlpha(0)
+            tooltip.NineSlice:Hide()
+        end)
     end
-    if type(borderColor) ~= "table" or not borderColor.r then
-        borderColor = { r = 0.3, g = 0.3, b = 0.4, a = 1.0 }
+end
+
+local function CreateStyling(tooltip)
+    local styling = {
+        bgFrame = CreateFrame("Frame", nil, tooltip, "BackdropTemplate"),
+        borderFrame = CreateFrame("Frame", nil, tooltip),
+        borders = {},
+    }
+    styling.bgTexture = styling.bgFrame:CreateTexture(nil, "BACKGROUND", nil, -8)
+    styling.bgTexture:SetAllPoints(styling.bgFrame)
+    for _, side in ipairs(SIDES) do
+        styling.borders[side] = styling.borderFrame:CreateTexture(nil, "OVERLAY")
     end
+    stylingFrames[tooltip] = styling
 
-    -- TAINT-SAFE: Look up styling frames from private table, not tooltip frame
-    local id = tostring(tooltip)
-    local styling = stylingFrames[id]
+    -- keep the background covering the tooltip, nineslice can come back on resize
+    tooltip:HookScript("OnSizeChanged", function(self)
+        if not EpicTipDB.enabled then return end
+        local s = stylingFrames[self]
+        s.bgFrame:SetAllPoints(self)
+        s.borderFrame:SetAllPoints(self)
+        s.bgFrame:Show()
+        s.borderFrame:Show()
+        HideNineSlice(self)
+    end)
+    return styling
+end
 
-    if not styling then
-        local bgFrame, borderFrame
+function TooltipStyling:ApplyModernStyling(tooltip, bgR, bgG, bgB, bgA, brR, brG, brB, brA)
+    local styling = stylingFrames[tooltip] or CreateStyling(tooltip)
 
-        -- Use frame pooling if available
-        if ET.MemoryPool and ET.MemoryPool.GetFrame then
-            bgFrame = ET.MemoryPool.GetFrame("background", nil, tooltip)
-            borderFrame = ET.MemoryPool.GetFrame("border", nil, tooltip)
-        else
-            -- Fallback to direct creation with proper strata
-            bgFrame = CreateFrame("Frame", nil, tooltip, "BackdropTemplate")
-            borderFrame = CreateFrame("Frame", nil, tooltip)
-        end
-
-        if not bgFrame or not borderFrame then
-            return
-        end
-
-        styling = {
-            bgFrame = bgFrame,
-            borderFrame = borderFrame,
-            isPooled = ET.MemoryPool and ET.MemoryPool.GetFrame and true or false
-        }
-
-        -- Create background texture with explicit draw layer
-        styling.bgTexture = styling.bgFrame:CreateTexture(nil, "BACKGROUND", nil, -8)
-        styling.bgTexture:SetAllPoints(styling.bgFrame)
-
-        -- Create border textures
-        styling.borders = {}
-        for _, side in ipairs({"top", "bottom", "left", "right"}) do
-            styling.borders[side] = styling.borderFrame:CreateTexture(nil, "OVERLAY")
-        end
-
-        -- Store in private table (NEVER on the tooltip frame)
-        stylingFrames[id] = styling
-
-        -- Hook OnSizeChanged ONLY once to ensure background always covers the tooltip
-        if not stylingHooked[id] then
-            tooltip:HookScript("OnSizeChanged", function(self)
-                if not EpicTipDB or not EpicTipDB.enabled then return end
-                local s = stylingFrames[tostring(self)]
-                if s and s.bgFrame then
-                    s.bgFrame:SetAllPoints(self)
-                    s.borderFrame:SetAllPoints(self)
-                    -- Force visibility when size changes
-                    s.bgFrame:Show()
-                    s.borderFrame:Show()
-                    -- Re-hide Blizzard's NineSlice - it can re-appear after resize/content refresh
-                    if self.NineSlice then
-                        pcall(function()
-                            self.NineSlice:SetAlpha(0)
-                            self.NineSlice:Hide()
-                        end)
-                    end
-                end
-            end)
-            stylingHooked[id] = true
-        end
-    end
-
-    -- Position frames with proper stacking order
     styling.bgFrame:SetAllPoints(tooltip)
     styling.borderFrame:SetAllPoints(tooltip)
-
-    -- CRITICAL FIX: Set frame strata and levels to ensure visibility
-    -- Background must be visible but behind text
     styling.bgFrame:SetFrameStrata("TOOLTIP")
     styling.borderFrame:SetFrameStrata("TOOLTIP")
 
-    local tooltipLevel = 0
-    if tooltip.GetFrameLevel then
-        local ok, lvl = pcall(tooltip.GetFrameLevel, tooltip)
-        if ok and type(lvl) == "number" then
-            tooltipLevel = lvl
-        end
-    end
-    styling.bgFrame:SetFrameLevel(tooltipLevel)
-    styling.borderFrame:SetFrameLevel(tooltipLevel + 1)
+    local ok, level = pcall(tooltip.GetFrameLevel, tooltip)
+    level = (ok and type(level) == "number") and level or 0
+    styling.bgFrame:SetFrameLevel(level)
+    styling.borderFrame:SetFrameLevel(level + 1)
 
-    -- Ensure background texture is on the proper layer
-    if styling.bgTexture then
-        styling.bgTexture:SetDrawLayer("BACKGROUND", -8)
-    end
+    local alpha = bgA * (EpicTipDB.backgroundOpacity or 0.8)
+    if alpha < 0 then alpha = 0 elseif alpha > 1 then alpha = 1 end
+    styling.bgTexture:SetColorTexture(bgR, bgG, bgB, alpha)
 
-    -- Apply background color with proper opacity handling
-    local finalAlpha = (bgColor.a or 0.8) * (opacity or 0.8)
-    if finalAlpha < 0 then finalAlpha = 0 end
-    if finalAlpha > 1 then finalAlpha = 1 end
-    if styling.bgTexture then
-        styling.bgTexture:SetColorTexture(bgColor.r, bgColor.g, bgColor.b, finalAlpha)
-    end
-
-    -- Position and color borders
-    local thickness = (EpicTipDB and EpicTipDB.borderWidth) or 2
+    local thickness = EpicTipDB.borderWidth or 2
     local borders = styling.borders
 
     borders.top:SetPoint("TOPLEFT", tooltip, "TOPLEFT", 0, 0)
@@ -151,117 +80,72 @@ function TooltipStyling:ApplyModernStyling(tooltip, bgColor, borderColor, opacit
     borders.right:SetPoint("BOTTOMRIGHT", tooltip, "BOTTOMRIGHT", 0, 0)
     borders.right:SetWidth(thickness)
 
-    for _, border in pairs(borders) do
-        border:SetColorTexture(borderColor.r, borderColor.g, borderColor.b, borderColor.a or 1)
+    for _, side in ipairs(SIDES) do
+        borders[side]:SetColorTexture(brR, brG, brB, brA)
+        borders[side]:Show()
     end
 
-    -- Force frames to show and be visible
-    styling.bgFrame:Show()
-    styling.borderFrame:Show()
+    styling.bgTexture:Show()
     styling.bgFrame:SetAlpha(1)
     styling.borderFrame:SetAlpha(1)
+    styling.bgFrame:Show()
+    styling.borderFrame:Show()
 
-    -- Ensure textures are visible
-    if styling.bgTexture then
-        styling.bgTexture:Show()
-    end
-    for _, border in pairs(borders) do
-        if border then
-            border:Show()
-        end
-    end
-
-    -- Only after our frames are ready, hide Blizzard's defaults (so failures don't leave a blank tooltip).
-    if tooltip.NineSlice then
-        pcall(function()
-            tooltip.NineSlice:SetAlpha(0)
-            tooltip.NineSlice:Hide()
-        end)
-    end
+    -- hide blizzard's art only once ours is up, so a failure never leaves it blank
+    HideNineSlice(tooltip)
     if tooltip.SetBackdrop then
         pcall(tooltip.SetBackdrop, tooltip, nil)
     end
 end
 
--- Apply advanced styling with color logic to tooltips
-function TooltipStyling:ApplyAdvancedStyling(tooltip, unit)
-    if not EpicTipDB or not tooltip then return end
-
-    -- Skip WQ tooltips entirely — let Blizzard render them natively
-    if ET.Tooltip and ET.Tooltip.IsWorldQuestTooltip and ET.Tooltip.IsWorldQuestTooltip(tooltip) then
-        return
-    end
-
-    -- Provide fallback default values if database values are nil
-    local bgColor = EpicTipDB.backgroundColor or { r = 0, g = 0, b = 0, a = 0.8 }
-    local borderColor = EpicTipDB.borderColor or { r = 0.3, g = 0.3, b = 0.4, a = 1.0 }
-    local opacity = EpicTipDB.backgroundOpacity or 0.8
-
-    -- Check for reaction-based coloring
-    if unit and EpicTipDB.reactionColoredBackground and ET.ColorUtils and ET.ColorUtils.GetReactionColor then
-        local reactionBg, reactionBorder = ET.ColorUtils:GetReactionColor(unit)
-        if reactionBg then
-            bgColor = reactionBg
-        end
-        if reactionBorder then
-            borderColor = reactionBorder
-        end
-    end
-
-    -- Check for class-colored background
-    if unit and UnitIsPlayer(unit) and EpicTipDB.classColoredBackground then
-        local _, classFileName = UnitClass(unit)
-        if classFileName and RAID_CLASS_COLORS[classFileName] then
-            local classColor = RAID_CLASS_COLORS[classFileName]
-            bgColor = { r = classColor.r, g = classColor.g, b = classColor.b, a = bgColor.a or 0.8 }
-        end
-    end
-
-    -- Check for class-colored border
-    if unit and UnitIsPlayer(unit) and EpicTipDB.classColoredBorder then
-        local _, classFileName = UnitClass(unit)
-        if classFileName and RAID_CLASS_COLORS[classFileName] then
-            local classColor = RAID_CLASS_COLORS[classFileName]
-            borderColor = { r = classColor.r, g = classColor.g, b = classColor.b, a = 1 }
-        end
-    end
-
-    -- Ensure we have valid color tables before applying styling
-    if not bgColor or type(bgColor) ~= "table" then
-        bgColor = { r = 0, g = 0, b = 0, a = 0.8 }
-    end
-    if not borderColor or type(borderColor) ~= "table" then
-        borderColor = { r = 0.3, g = 0.3, b = 0.4, a = 1.0 }
-    end
-
-    -- Apply styling
-    self:ApplyModernStyling(tooltip, bgColor, borderColor, opacity)
+local function PlayerClassColor(unit)
+    if not UnitIsPlayer(unit) then return end
+    local _, classFileName = UnitClass(unit)
+    if IsSecret(classFileName) then return end
+    return classFileName and RAID_CLASS_COLORS[classFileName]
 end
 
--- Clean up tooltip styling on hide
--- TAINT-SAFE: Reads from private table, never from tooltip frame properties
-function TooltipStyling:CleanupTooltipStyling(tooltip)
-    local id = tostring(tooltip)
-    local styling = stylingFrames[id]
+function TooltipStyling:ApplyAdvancedStyling(tooltip, unit)
+    if ET.Tooltip.IsWorldQuestTooltip(tooltip) then return end
 
-    if styling then
-        -- Just hide frames, don't destroy them (they persist for reuse)
-        if styling.bgFrame then
-            styling.bgFrame:Hide()
-        end
-        if styling.borderFrame then
-            styling.borderFrame:Hide()
+    local db = EpicTipDB
+    local bg, br = db.backgroundColor, db.borderColor
+    local bgR, bgG, bgB, bgA = bg.r, bg.g, bg.b, bg.a or 0.8
+    local brR, brG, brB, brA = br.r, br.g, br.b, br.a or 1
+
+    if unit and db.reactionColoredBackground and UnitExists(unit) then
+        local reaction = UnitReaction(unit, "player")
+        local color = reaction and not IsSecret(reaction) and FACTION_BAR_COLORS[reaction]
+        if color then
+            bgR, bgG, bgB, bgA = color.r * 0.3, color.g * 0.3, color.b * 0.3, 0.8
+            brR, brG, brB, brA = color.r, color.g, color.b, 1
         end
     end
 
-    -- Restore Blizzard's NineSlice on hide so the next show cycle starts clean
+    local classColor = unit and (db.classColoredBackground or db.classColoredBorder) and PlayerClassColor(unit)
+    if classColor then
+        if db.classColoredBackground then
+            bgR, bgG, bgB = classColor.r, classColor.g, classColor.b
+        end
+        if db.classColoredBorder then
+            brR, brG, brB, brA = classColor.r, classColor.g, classColor.b, 1
+        end
+    end
+
+    self:ApplyModernStyling(tooltip, bgR, bgG, bgB, bgA, brR, brG, brB, brA)
+end
+
+function TooltipStyling:CleanupTooltipStyling(tooltip)
+    local styling = stylingFrames[tooltip]
+    if styling then
+        styling.bgFrame:Hide()
+        styling.borderFrame:Hide()
+    end
+    -- give blizzard its nineslice back so the next show starts clean
     if tooltip.NineSlice then
         pcall(function()
             tooltip.NineSlice:SetAlpha(1)
             tooltip.NineSlice:Show()
         end)
     end
-
-    -- Processing flags (healthAdded, processed) are now managed by
-    -- ET.TooltipState:Clear() in the OnHide hook - no need to touch them here
 end

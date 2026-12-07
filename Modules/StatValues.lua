@@ -2,54 +2,19 @@ local addonName, ET = ...
 
 ET.StatValues = ET.StatValues or {}
 local StatValues = ET.StatValues
-local L = ET.L
+local IsSecret = ET.IsSecret
 
-local function IsSecretValue(value)
-    if not issecretvalue then return false end
-    local ok, res = pcall(issecretvalue, value)
-    return ok and res or false
+-- classic has no versatility, mastery or tertiary stats
+if not ET.APICompatibility.isRetail then
+    function StatValues:ProcessStatTooltip() end
+    function StatValues:CalculateItemValue() return 0 end
+    return
 end
 
--- Check if this module should be enabled (Retail only - requires modern stat system)
-local isRetailOnly = ET.APICompatibility.isRetail
-
-if not isRetailOnly then
-    -- Classic/Era doesn't have Versatility, Mastery, or tertiary stats
-    -- Disable the entire module
-    StatValues.Initialize = function()
-        if EpicTipDB and EpicTipDB.debugMode then
-            print("EpicTip: StatValues module disabled (Classic/Era detected - retail-only feature)")
-        end
-    end
-
-    -- Create empty stub to prevent errors
-    EpicTipStatValuesMixin = {
-        ProcessStatTooltip = function() end
-    }
-
-    return -- Stop loading the rest of the file
-end
-
--- Add initialization function
-function StatValues.Initialize()
-    -- Module initialization code (if needed)
-    if EpicTipDB.debugMode then
-        print("EpicTip: StatValues module initialized")
-    end
-end
-
-EpicTipStatValuesMixin = {}
-
--- Conversion factors from SimulationCraft official data + Midnight extrapolation
--- Source: https://github.com/simulationcraft/simc/blob/thewarwithin/engine/dbc/generated/sc_scale_data.inc
--- Build: 11.2.7.64772 (Last updated: 2024-12-30)
--- IMPORTANT:
--- - Levels 1-80: Official SimC data (7% error fixed for level 80)
--- - Levels 81-90: EXTRAPOLATED estimates based on 71-80 growth patterns (13.1% per level)
---   These are TEMPORARY until Blizzard finalizes Midnight beta stat formulas
---   Growth model: exponential progression matching War Within expansion curve
+-- rating per 1% by level, from simc sc_scale_data (11.2.7)
+-- 81-90 are estimates until midnight numbers are final
 local CONVERSION_FACTORS = {
-    -- Haste conversion factors by level
+    -- haste rating per 1% by level
     haste = {
         2.948095354, 2.948095354, 2.948095354, 2.948095354, 2.948095354, -- 5
         2.948095354, 2.948095354, 2.948095354, 2.948095354, 2.948095354, -- 10
@@ -69,7 +34,7 @@ local CONVERSION_FACTORS = {
         379.3451222, 423.7760322, 473.4109257, 660, -- 80 (SimC official: was 706, fixed)
         746, 844, 955, 1080, 1221, 1381, 1562, 1767, 1999, 2261 -- 81-90 (EXTRAPOLATED - pending Midnight beta)
     },
-    -- Critical Strike conversion factors
+    -- crit
     crit = {
         3.1267678, 3.1267678, 3.1267678, 3.1267678, 3.1267678, -- 5
         3.1267678, 3.1267678, 3.1267678, 3.1267678, 3.1267678, -- 10
@@ -89,7 +54,7 @@ local CONVERSION_FACTORS = {
         402.3357357, 449.4594281, 502.102497, 700, -- 80 (SimC official: was 749, fixed)
         792, 896, 1013, 1146, 1296, 1466, 1658, 1875, 2120, 2398 -- 81-90 (EXTRAPOLATED - pending Midnight beta)
     },
-    -- Mastery conversion factors (same as crit)
+    -- mastery, same as crit
     mastery = {
         3.1267678, 3.1267678, 3.1267678, 3.1267678, 3.1267678, -- 5
         3.1267678, 3.1267678, 3.1267678, 3.1267678, 3.1267678, -- 10
@@ -109,7 +74,7 @@ local CONVERSION_FACTORS = {
         402.3357357, 449.4594281, 502.102497, 700, -- 80 (SimC official: was 749, fixed)
         792, 896, 1013, 1146, 1296, 1466, 1658, 1875, 2120, 2398 -- 81-90 (EXTRAPOLATED - pending Midnight beta)
     },
-    -- Versatility conversion factors
+    -- versatility
     versatility = {
         3.484112691, 3.484112691, 3.484112691, 3.484112691, 3.484112691, -- 5
         3.484112691, 3.484112691, 3.484112691, 3.484112691, 3.484112691, -- 10
@@ -129,7 +94,7 @@ local CONVERSION_FACTORS = {
         448.3169626, 500.8262199, 559.4856395, 780, -- 80 (SimC official: was 835, fixed)
         902, 1043, 1206, 1394, 1612, 1864, 2155, 2492, 2881, 3331 -- 81-90 (EXTRAPOLATED - pending Midnight beta)
     },
-    -- Leech conversion factors
+    -- leech
     leech = {
         4.556125589, 4.556125589, 4.556125589, 4.556125589, 4.556125589, -- 5
         4.556125589, 4.556125589, 4.556125589, 4.556125589, 4.556125589, -- 10
@@ -149,7 +114,7 @@ local CONVERSION_FACTORS = {
         586.2578415, 654.9234651, 731.6315702, 1020, -- 80 (Maxroll official: was 1091, fixed)
         1179, 1363, 1576, 1822, 2107, 2436, 2816, 3255, 3763, 4351 -- 81-90 (EXTRAPOLATED - pending Midnight beta)
     },
-    -- Avoidance conversion factors
+    -- avoidance
     avoidance = {
         2.429933648, 2.429933648, 2.429933648, 2.429933648, 2.429933648, -- 5
         2.429933648, 2.429933648, 2.429933648, 2.429933648, 2.429933648, -- 10
@@ -169,7 +134,7 @@ local CONVERSION_FACTORS = {
         312.6708488, 349.2925147, 390.2035041, 544, -- 80 (SimC/Maxroll official: was 582, fixed)
         629, 727, 841, 972, 1124, 1300, 1503, 1738, 2009, 2323 -- 81-90 (EXTRAPOLATED - pending Midnight beta)
     },
-    -- Speed conversion factors
+    -- speed
     speed = {
         0.759354265, 0.759354265, 0.759354265, 0.759354265, 0.759354265, -- 5
         0.759354265, 0.759354265, 0.759354265, 0.759354265, 0.759354265, -- 10
@@ -191,10 +156,10 @@ local CONVERSION_FACTORS = {
     }
 }
 
--- Diminishing returns brackets for secondary stats
+-- diminishing returns brackets for secondary stats
 local SECONDARY_BRACKETS = {
     {size = 30, penalty = 0},    -- 0-30%: no penalty
-    {size = 10, penalty = 0.1},  -- 30-39%: 10% penalty  
+    {size = 10, penalty = 0.1},  -- 30-39%: 10% penalty
     {size = 10, penalty = 0.2},  -- 39-47%: 20% penalty
     {size = 10, penalty = 0.3},  -- 47-54%: 30% penalty
     {size = 20, penalty = 0.4},  -- 54-66%: 40% penalty
@@ -202,7 +167,7 @@ local SECONDARY_BRACKETS = {
     {size = 100000, penalty = 1.0} -- 126%+: 100% penalty (cap)
 }
 
--- Diminishing returns brackets for tertiary stats (leech, avoidance, speed)
+-- and for tertiary stats (leech, avoidance, speed)
 local TERTIARY_BRACKETS = {
     {size = 10, penalty = 0},    -- 0-10%: no penalty
     {size = 5, penalty = 0.2},   -- 10-14%: 20% penalty
@@ -211,7 +176,7 @@ local TERTIARY_BRACKETS = {
     {size = 100000, penalty = 1.0} -- 49%+: 100% penalty (cap)
 }
 
--- Stat ID mapping
+-- tooltip text patterns for each stat
 local STAT_MAP = {
     [CR_CRIT_SPELL] = {
         name = "Critical Strike",
@@ -220,14 +185,14 @@ local STAT_MAP = {
         brackets = "secondary"
     },
     [CR_HASTE_SPELL] = {
-        name = "Haste", 
+        name = "Haste",
         conversion = "haste",
         pattern = "%s([,0-9]+) " .. STAT_HASTE,
         brackets = "secondary"
     },
     [CR_VERSATILITY_DAMAGE_DONE] = {
         name = "Versatility",
-        conversion = "versatility", 
+        conversion = "versatility",
         pattern = "%s([,0-9]+) " .. STAT_VERSATILITY,
         brackets = "secondary"
     },
@@ -257,244 +222,98 @@ local STAT_MAP = {
     }
 }
 
-function EpicTipStatValuesMixin:GetConversionFactor(statType)
-    local level = UnitLevel("player")
-    level = math.max(math.min(level, 90), 1) -- Clamp between 1-90 (includes Midnight extrapolation)
-
-    -- Debug notice for extrapolated values
-    if level > 80 and EpicTipDB and EpicTipDB.debugMode then
-        print(string.format("EpicTip: Using EXTRAPOLATED stat value for level %d (pending Midnight beta finalization)", level))
-    end
-
+-- levels past the table use the top entry
+function StatValues:GetConversionFactor(statType)
+    local level = math.max(math.min(UnitLevel("player"), 90), 1)
     local factors = CONVERSION_FACTORS[statType]
     if factors then
-        return factors[level] or factors[90] -- Default to max level if not found
+        return factors[level] or factors[90]
     end
     return 1
 end
 
-function EpicTipStatValuesMixin:CalculateDiminishedValue(rating, conversionFactor, bracketType)
+function StatValues:CalculateDiminishedValue(rating, conversionFactor, bracketType)
     local brackets = bracketType == "tertiary" and TERTIARY_BRACKETS or SECONDARY_BRACKETS
     local percent = rating / conversionFactor
     local trueRating = 0
-    local currentPenalty = 0
-    
-    for i, bracket in ipairs(brackets) do
+    local penalty = 0
+
+    for _, bracket in ipairs(brackets) do
+        penalty = bracket.penalty
         if percent <= bracket.size then
-            -- We're in this bracket
-            trueRating = trueRating + (percent * conversionFactor * (1.0 - bracket.penalty))
-            currentPenalty = bracket.penalty
+            trueRating = trueRating + percent * conversionFactor * (1.0 - penalty)
             break
-        else
-            -- Add this full bracket and continue
-            trueRating = trueRating + (bracket.size * conversionFactor * (1.0 - bracket.penalty))
-            percent = percent - bracket.size
-            currentPenalty = bracket.penalty
         end
+        trueRating = trueRating + bracket.size * conversionFactor * (1.0 - penalty)
+        percent = percent - bracket.size
     end
-    
-    return math.floor(trueRating * 100 + 0.5) / 100, currentPenalty
+
+    return math.floor(trueRating * 100 + 0.5) / 100, penalty
 end
 
-function EpicTipStatValuesMixin:GetStatInfo(statID)
-    local statInfo = STAT_MAP[statID]
-    if not statInfo then return nil end
-    
-    local currentRating = GetCombatRating(statID)
-    local conversionFactor = self:GetConversionFactor(statInfo.conversion)
-    local trueRating, penalty = self:CalculateDiminishedValue(currentRating, conversionFactor, statInfo.brackets)
-    
-    return {
-        name = statInfo.name,
-        currentRating = currentRating,
-        trueRating = trueRating,
-        penalty = penalty,
-        conversionFactor = conversionFactor,
-        brackets = statInfo.brackets
-    }
-end
-
-function EpicTipStatValuesMixin:ProcessStatTooltip(tooltip)
-    if not tooltip then return end
-    
-    -- Check if stat values are enabled
-    if not EpicTipDB or not EpicTipDB.showStatValues then return end
-    
-    -- Store current scale to reapply after processing
-    local currentScale = tooltip:GetScale()
-    
-    -- Get the first line of the tooltip to identify the stat
-    local line1 = _G[tooltip:GetName() .. "TextLeft1"]
-    if not line1 then return end
-    
-    local ok, text = pcall(line1.GetText, line1)
-    if not ok or not text or IsSecretValue(text) or type(text) ~= "string" then return end
-    
-    -- Check each stat type
-    for statID, statInfo in pairs(STAT_MAP) do
-        local ratingMatch = text:match(statInfo.pattern)
-        if ratingMatch then
-            local rating = tonumber(ratingMatch:gsub(",", ""))
-            if rating then
-                local conversionFactor = self:GetConversionFactor(statInfo.conversion)
-                local trueRating, penalty = self:CalculateDiminishedValue(rating, conversionFactor, statInfo.brackets)
-                
-                -- Add separator line
-                tooltip:AddLine(" ", 1, 1, 1)
-                
-                -- Add true stat value information (Pawn-style)
-                local penaltyText = ""
-                if penalty > 0 and (not EpicTipDB.showDiminishingReturns or EpicTipDB.showDiminishingReturns ~= false) then
-                    penaltyText = string.format(" |cffff6666(-%.0f%% DR)|r", penalty * 100)
-                end
-                
-                -- Use configured precision for decimal places
-                local precision = EpicTipDB.statPrecision or 2
-                local formatString = "|cff00ff96True Value: %." .. precision .. "f|r%s"
-                local trueValueText = string.format(formatString, trueRating, penaltyText)
-                tooltip:AddLine(trueValueText, 1, 1, 1)
-                
-                -- Add percentage information with better formatting (only if showStatWeights is enabled or not set)
-                if not EpicTipDB.showStatWeights or EpicTipDB.showStatWeights ~= false then
-                    local percent = (rating / conversionFactor)
-                    local truePercent = (trueRating / conversionFactor)
-                    
-                    local percentFormat = "|cff68ccff%." .. precision .. "f%%%% %s|r"
-                    
-                    if statID == CR_VERSATILITY_DAMAGE_DONE then
-                        -- Versatility shows damage/healing bonus
-                        tooltip:AddLine(string.format(percentFormat, truePercent, "Damage/Healing"), 0.8, 0.8, 1)
-                        tooltip:AddLine(string.format(percentFormat, truePercent / 2, "Damage Reduction"), 0.8, 0.8, 1)
-                    elseif statID == CR_LIFESTEAL then
-                        tooltip:AddLine(string.format(percentFormat, truePercent, "Leech"), 0.8, 0.8, 1)
-                    elseif statID == CR_AVOIDANCE then
-                        tooltip:AddLine(string.format(percentFormat, truePercent, "Avoidance"), 0.8, 0.8, 1)
-                    elseif statID == CR_SPEED then
-                        tooltip:AddLine(string.format(percentFormat, truePercent, "Speed"), 0.8, 0.8, 1)
-                    else
-                        tooltip:AddLine(string.format(percentFormat, truePercent, "Effective"), 0.8, 0.8, 1)
-                    end
-                end
-                
-                -- Add next breakpoint information (Pawn-inspired) - only if showStatComparison is enabled or not set
-                if (not EpicTipDB.showStatComparison or EpicTipDB.showStatComparison ~= false) then
-                    local nextBreakpoint = self:GetNextBreakpoint(rating, conversionFactor, statInfo.brackets)
-                    if nextBreakpoint then
-                        local ratingNeeded = nextBreakpoint - rating
-                        if ratingNeeded > 0 and ratingNeeded < 1000 then -- Only show if reasonable
-                            tooltip:AddLine(string.format("|cffffcc00+%d rating to next breakpoint|r", math.ceil(ratingNeeded)), 0.7, 0.7, 0.7)
-                        end
-                    end
-                end
-                
-                -- Maintain the tooltip scale after adding lines
-                local targetScale = (EpicTipDB and EpicTipDB.scale) or currentScale or 1.0
-                if targetScale ~= tooltip:GetScale() then
-                    tooltip:SetScale(targetScale)
-                end
-                
-                break
-            end
-        end
-    end
-end
-
-function EpicTipStatValuesMixin:GetNextBreakpoint(currentRating, conversionFactor, bracketType)
+function StatValues:GetNextBreakpoint(currentRating, conversionFactor, bracketType)
     local brackets = bracketType == "tertiary" and TERTIARY_BRACKETS or SECONDARY_BRACKETS
     local percent = currentRating / conversionFactor
-    local totalPercent = 0
-    
-    for i, bracket in ipairs(brackets) do
-        totalPercent = totalPercent + bracket.size
-        if percent < totalPercent then
-            -- This is the next breakpoint
-            return totalPercent * conversionFactor
+    local total = 0
+    for _, bracket in ipairs(brackets) do
+        total = total + bracket.size
+        if percent < total then
+            return total * conversionFactor
         end
     end
-    
-    return nil -- No more breakpoints
 end
 
+local PERCENT_LABELS = {
+    [CR_LIFESTEAL] = "Leech",
+    [CR_AVOIDANCE] = "Avoidance",
+    [CR_SPEED] = "Speed",
+}
 
-function StatValues.ValidateCurrentData()
-    -- Test current player's stats against our conversion factors
-    local level = UnitLevel("player")
-    local results = {}
-    
+-- adds the true value of a stat to its spell tooltip
+function StatValues:ProcessStatTooltip(tooltip)
+    if not EpicTipDB.showStatValues then return end
+
+    local name = tooltip:GetName()
+    local line1 = name and _G[name .. "TextLeft1"]
+    if not line1 then return end
+    local ok, text = pcall(line1.GetText, line1)
+    if not ok or type(text) ~= "string" or IsSecret(text) then return end
+
     for statID, statInfo in pairs(STAT_MAP) do
-        local currentRating = GetCombatRating(statID)
-        if currentRating > 0 then
-            local ourFactor = CONVERSION_FACTORS[statInfo.conversion][level]
-            local gamePercent = 0
-            
-            -- Get actual game percentage for comparison
-            if statID == CR_HASTE_SPELL then
-                gamePercent = GetHaste()
-            elseif statID == CR_CRIT_SPELL then
-                gamePercent = GetCritChance()
-            elseif statID == CR_VERSATILITY_DAMAGE_DONE then
-                gamePercent = GetCombatRatingBonus(CR_VERSATILITY_DAMAGE_DONE)
-            elseif statID == CR_MASTERY then
-                gamePercent = GetMastery()
+        local match = text:match(statInfo.pattern)
+        local rating = match and tonumber((match:gsub(",", "")))
+        if rating then
+            local factor = self:GetConversionFactor(statInfo.conversion)
+            local trueRating, penalty = self:CalculateDiminishedValue(rating, factor, statInfo.brackets)
+
+            tooltip:AddLine(" ", 1, 1, 1)
+            local penaltyText = penalty > 0 and string.format(" |cffff6666(-%.0f%% DR)|r", penalty * 100) or ""
+            tooltip:AddLine(string.format("|cff00ff96True Value: %.2f|r%s", trueRating, penaltyText), 1, 1, 1)
+
+            local truePercent = trueRating / factor
+            if statID == CR_VERSATILITY_DAMAGE_DONE then
+                tooltip:AddLine(string.format("|cff68ccff%.2f%% Damage/Healing|r", truePercent), 0.8, 0.8, 1)
+                tooltip:AddLine(string.format("|cff68ccff%.2f%% Damage Reduction|r", truePercent / 2), 0.8, 0.8, 1)
+            else
+                tooltip:AddLine(string.format("|cff68ccff%.2f%% %s|r", truePercent, PERCENT_LABELS[statID] or "Effective"), 0.8, 0.8, 1)
             end
-            
-            if gamePercent > 0 then
-                local calculatedFactor = currentRating / (gamePercent / 100)
-                local difference = math.abs(ourFactor - calculatedFactor)
-                
-                results[statInfo.name] = {
-                    ourFactor = ourFactor,
-                    calculatedFactor = calculatedFactor,
-                    difference = difference,
-                    accurate = difference < (ourFactor * 0.05) -- Within 5%
-                }
+
+            local nextBreakpoint = self:GetNextBreakpoint(rating, factor, statInfo.brackets)
+            local needed = nextBreakpoint and nextBreakpoint - rating
+            if needed and needed > 0 and needed < 1000 then
+                tooltip:AddLine(string.format("|cffffcc00+%d rating to next breakpoint|r", math.ceil(needed)), 0.7, 0.7, 0.7)
             end
+
+            local scale = EpicTipDB.scale or 1.0
+            if scale ~= tooltip:GetScale() then
+                tooltip:SetScale(scale)
+            end
+            return
         end
     end
-    
-    return results
 end
 
--- Pawn-style item stat value calculation
-function EpicTipStatValuesMixin:CalculateItemValue(itemLink)
-    if not itemLink then return 0 end
-    
-    local stats = C_Item.GetItemStats(itemLink)
-    if not stats then return 0 end
-    
-    local totalValue = 0
-    local level = UnitLevel("player")
-    
-    -- Basic stat weights (can be customized per spec)
-    local statWeights = self:GetStatWeights()
-    
-    for statName, amount in pairs(stats) do
-        local weight = statWeights[statName] or 0
-        if weight > 0 then
-            -- Apply diminishing returns if it's a secondary stat and showStatWeights is enabled
-            local trueValue = amount
-            if (not EpicTipDB.showStatWeights or EpicTipDB.showStatWeights ~= false) and 
-               (statName:find("CRIT") or statName:find("HASTE") or statName:find("MASTERY") or statName:find("VERSATILITY")) then
-                local conversionFactor = self:GetConversionFactorByStat(statName)
-                if conversionFactor then
-                    local currentRating = self:GetCurrentStatRating(statName)
-                    local newTotal = currentRating + amount
-                    local currentTrue = self:CalculateDiminishedValue(currentRating, conversionFactor, "secondary")
-                    local newTrue = self:CalculateDiminishedValue(newTotal, conversionFactor, "secondary")
-                    trueValue = newTrue - currentTrue
-                end
-            end
-            totalValue = totalValue + (trueValue * weight)
-        end
-    end
-    
-    return totalValue
-end
-
--- Spec/role data: primary stat and role per class+spec.
--- ClassID and SpecID match WoW's internal values (GetSpecializationInfo).
--- Role: "DAMAGER", "TANK", "HEALER"
--- PrimaryStat: "Strength", "Agility", "Intellect"
+-- primary stat and role for each class and spec, using blizzard's class and spec ids
 local SPEC_DATA = {
     -- Death Knight
     [6] = {
@@ -577,200 +396,79 @@ local SPEC_DATA = {
     },
 }
 
--- Returns the current player's spec info: { role, primary } or nil
 local function GetPlayerSpecInfo()
     local classID = select(3, UnitClass("player"))
-    if not classID then return nil end
     local specIndex = GetSpecialization()
-    if not specIndex then return nil end
-    local specID = GetSpecializationInfo(specIndex)
-    if not specID then return nil end
-    local classSpecs = SPEC_DATA[classID]
-    if not classSpecs then return nil end
-    -- specID is a global unique ID; find it in this class's specs
-    for index, data in pairs(classSpecs) do
-        local id = GetSpecializationInfoByID and select(1, GetSpecializationInfoByID(specID))
-        if id == specID then return data end
-    end
-    -- Fallback: use specIndex directly (1/2/3/4)
-    return classSpecs[specIndex]
+    local classSpecs = classID and SPEC_DATA[classID]
+    return classSpecs and specIndex and classSpecs[specIndex]
 end
 
-function EpicTipStatValuesMixin:GetStatWeights()
+-- reused for every item, weights only change with spec
+local weights = {}
+
+local function GetStatWeights()
     local spec = GetPlayerSpecInfo()
 
-    -- Determine primary stat weight (primary = 1.0, other primaries = 0)
-    local strW, agiW, intW = 0, 0, 0
+    local strW, agiW, intW = 1.0, 1.0, 1.0
     if spec then
-        if spec.primary == "Strength"  then strW = 1.0
-        elseif spec.primary == "Agility"   then agiW = 1.0
-        elseif spec.primary == "Intellect" then intW = 1.0
-        end
-    else
-        -- No spec info: treat all primaries equally
-        strW, agiW, intW = 1.0, 1.0, 1.0
+        strW = spec.primary == "Strength" and 1.0 or 0
+        agiW = spec.primary == "Agility" and 1.0 or 0
+        intW = spec.primary == "Intellect" and 1.0 or 0
     end
 
-    -- Secondary weights vary by role
     local critW, hasteW, mastW, versW, stamW = 1.0, 1.0, 1.0, 0.8, 0.1
-    if spec then
-        if spec.role == "TANK" then
-            -- Tanks value stamina and versatility more highly
-            stamW = 1.0
-            versW = 1.2
-            critW = 0.7
-            hasteW = 0.8
-            mastW = 0.9
-        elseif spec.role == "HEALER" then
-            -- Healers lean on haste and mastery
-            hasteW = 1.2
-            mastW = 1.1
-            critW = 0.9
-            versW = 0.9
-            stamW = 0.05
-        else -- DAMAGER
-            hasteW = 1.1
-            critW = 1.0
-            mastW = 0.9
-            versW = 0.8
-            stamW = 0.05
+    if spec and spec.role == "TANK" then
+        critW, hasteW, mastW, versW, stamW = 0.7, 0.8, 0.9, 1.2, 1.0
+    elseif spec and spec.role == "HEALER" then
+        critW, hasteW, mastW, versW, stamW = 0.9, 1.2, 1.1, 0.9, 0.05
+    elseif spec then
+        critW, hasteW, mastW, versW, stamW = 1.0, 1.1, 0.9, 0.8, 0.05
+    end
+
+    weights.ITEM_MOD_STRENGTH_SHORT = strW
+    weights.ITEM_MOD_AGILITY_SHORT = agiW
+    weights.ITEM_MOD_INTELLECT_SHORT = intW
+    weights.ITEM_MOD_CRIT_RATING_SHORT = critW
+    weights.ITEM_MOD_HASTE_RATING_SHORT = hasteW
+    weights.ITEM_MOD_MASTERY_RATING_SHORT = mastW
+    weights.ITEM_MOD_VERSATILITY = versW
+    weights.ITEM_MOD_STAMINA_SHORT = stamW
+    return weights
+end
+
+local SECONDARY_RATINGS = {
+    CRIT = { "crit", CR_CRIT_SPELL },
+    HASTE = { "haste", CR_HASTE_SPELL },
+    MASTERY = { "mastery", CR_MASTERY },
+    VERSATILITY = { "versatility", CR_VERSATILITY_DAMAGE_DONE },
+}
+
+local function SecondaryRating(statName)
+    for key, info in pairs(SECONDARY_RATINGS) do
+        if statName:find(key) then return info end
+    end
+end
+
+-- pawn-style score; secondary stats count after diminishing returns
+function StatValues:CalculateItemValue(itemLink)
+    local stats = C_Item.GetItemStats(itemLink)
+    if not stats then return 0 end
+
+    local statWeights = GetStatWeights()
+    local total = 0
+    for statName, amount in pairs(stats) do
+        local weight = statWeights[statName] or 0
+        if weight > 0 then
+            local value = amount
+            local secondary = SecondaryRating(statName)
+            if secondary then
+                local factor = self:GetConversionFactor(secondary[1])
+                local current = GetCombatRating(secondary[2])
+                value = self:CalculateDiminishedValue(current + amount, factor, "secondary")
+                    - self:CalculateDiminishedValue(current, factor, "secondary")
+            end
+            total = total + value * weight
         end
     end
-
-    return {
-        ITEM_MOD_STRENGTH_SHORT          = strW,
-        ITEM_MOD_AGILITY_SHORT           = agiW,
-        ITEM_MOD_INTELLECT_SHORT         = intW,
-        ITEM_MOD_CRIT_RATING_SHORT       = critW,
-        ITEM_MOD_HASTE_RATING_SHORT      = hasteW,
-        ITEM_MOD_MASTERY_RATING_SHORT    = mastW,
-        ITEM_MOD_VERSATILITY             = versW,
-        ITEM_MOD_STAMINA_SHORT           = stamW,
-        ITEM_MOD_SPIRIT_SHORT            = 0.0,  -- deprecated
-    }
+    return total
 end
-
-function EpicTipStatValuesMixin:GetConversionFactorByStat(statName)
-    if statName:find("CRIT") then
-        return self:GetConversionFactor("crit")
-    elseif statName:find("HASTE") then
-        return self:GetConversionFactor("haste")
-    elseif statName:find("MASTERY") then
-        return self:GetConversionFactor("mastery")
-    elseif statName:find("VERSATILITY") then
-        return self:GetConversionFactor("versatility")
-    end
-    return nil
-end
-
-function EpicTipStatValuesMixin:GetCurrentStatRating(statName)
-    if statName:find("CRIT") then
-        return GetCombatRating(CR_CRIT_SPELL)
-    elseif statName:find("HASTE") then
-        return GetCombatRating(CR_HASTE_SPELL)
-    elseif statName:find("MASTERY") then
-        return GetCombatRating(CR_MASTERY)
-    elseif statName:find("VERSATILITY") then
-        return GetCombatRating(CR_VERSATILITY_DAMAGE_DONE)
-    end
-    return 0
-end
-
--- Debug command for testing
-function StatValues.DebugStatValues()
-    if not ET or not ET.Print then return end
-    
-    local results = StatValues.ValidateCurrentData()
-    ET:Print("=== Stat Values Validation ===")
-    
-    for statName, data in pairs(results) do
-        local status = data.accurate and "|cff00ff00✓|r" or "|cffff0000✗|r"
-        ET:Print(string.format("%s %s: Our=%.2f Game=%.2f Diff=%.2f", 
-            status, statName, data.ourFactor, data.calculatedFactor, data.difference))
-    end
-    
-    -- Test item value calculation
-    local mainHandLink = GetInventoryItemLink("player", 16)
-    if mainHandLink then
-        local processor = {}
-        Mixin(processor, EpicTipStatValuesMixin)
-        local value = processor:CalculateItemValue(mainHandLink)
-        ET:Print(string.format("Main hand item value: %.1f", value))
-    end
-    
-    -- Debug configuration options
-    ET:Print("=== Stat Configuration Options ===")
-    ET:Print("showStatValues: " .. tostring(EpicTipDB.showStatValues))
-    ET:Print("showDiminishingReturns: " .. tostring(EpicTipDB.showDiminishingReturns))
-    ET:Print("showStatComparison: " .. tostring(EpicTipDB.showStatComparison))
-    ET:Print("showStatWeights: " .. tostring(EpicTipDB.showStatWeights))
-    ET:Print("statPrecision: " .. tostring(EpicTipDB.statPrecision or 2))
-end
-
-
--- Test function for individual configuration options
-function StatValues.TestConfigOptions()
-    if not ET or not ET.Print then return end
-    
-    ET:Print("=== Testing Stat Configuration Options ===")
-    
-    -- Save current settings
-    local originalSettings = {
-        showStatValues = EpicTipDB.showStatValues,
-        showDiminishingReturns = EpicTipDB.showDiminishingReturns,
-        showStatComparison = EpicTipDB.showStatComparison,
-        showStatWeights = EpicTipDB.showStatWeights,
-        statPrecision = EpicTipDB.statPrecision
-    }
-    
-    -- Test each option
-    local options = {
-        {name = "showStatValues", values = {true, false}},
-        {name = "showDiminishingReturns", values = {true, false, nil}},
-        {name = "showStatComparison", values = {true, false, nil}},
-        {name = "showStatWeights", values = {true, false, nil}},
-        {name = "statPrecision", values = {0, 1, 2, 3}}
-    }
-    
-    for _, option in ipairs(options) do
-        ET:Print("Testing " .. option.name .. ":")
-        for _, value in ipairs(option.values) do
-            EpicTipDB[option.name] = value
-            ET:Print("  " .. option.name .. " = " .. tostring(value))
-        end
-    end
-    
-    -- Restore original settings
-    for key, value in pairs(originalSettings) do
-        EpicTipDB[key] = value
-    end
-    
-    ET:Print("Test completed. Settings restored.")
-end
-
--- Module functions (Processor registrations removed - now handled by unified system)
-function StatValues.SetupStatTooltipProcessor()
-    -- Note: Tooltip processing is now handled by the unified TooltipDataProcessor system
-    -- in Tooltip.lua to eliminate redundancy and improve performance (WoW 11.2 optimization)
-    -- This includes both Item and Spell tooltip processing
-    -- This function is maintained for API compatibility but no longer registers separate processors
-    
-    -- Legacy GameTooltip hook for backwards compatibility
-    local function OnTooltipShow(tooltip)
-        if not EpicTipDB or not EpicTipDB.enabled or not EpicTipDB.showStatValues then return end
-        if tooltip ~= GameTooltip then return end
-        
-        -- Create processor instance if needed
-        if not Tooltip.statProcessor then
-            Tooltip.statProcessor = {}
-            Mixin(Tooltip.statProcessor, EpicTipStatValuesMixin)
-        end
-        
-        Tooltip.statProcessor:ProcessStatTooltip(tooltip)
-    end
-    
-    -- GameTooltip:HookScript("OnShow", OnTooltipShow) -- Disabled: Now handled by unified TooltipDataProcessor
-end
-
--- Bridge: make ET.StatValues callable with mixin methods so Tooltip.lua's ET.StatValues:X() calls work
-Mixin(ET.StatValues, EpicTipStatValuesMixin)

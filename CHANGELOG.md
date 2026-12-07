@@ -1,5 +1,40 @@
 # EpicTip Changelog
 
+## v08.12.26
+
+### Fixed
+- Settings no longer throw a Lua error when opening a page with checkboxes on the current retail client
+- Cursor glow settings now apply straight away instead of after a reload
+- Click glow works (it was never hooked up) and has its own settings: on/off, size and duration
+- Ring thickness slider shows the right value after picking 20
+- Turning EpicTip off now stops all of its event handling, not just the tooltip changes
+- Stat weights used the first spec of your class instead of your current spec
+- Classic clients no longer error when an item tooltip asks for stat values
+- PvP ratings on another player's tooltip could show the last inspected player's ratings
+- Extra tooltip lines (M+, PvP, item level) could vanish after an inspect finished
+- Keystone rewards for keys above +10 now use the +10 values instead of showing nothing
+- Equipped item comparison now updates when you change gear
+- Spec/class line hiding now works with localized class names and multi-word specs
+- Translations for German, Spanish, French, Korean, Russian and Chinese are now loaded
+
+### Performance
+- Mount info looks up the mount for each aura directly instead of scanning the whole mount journal
+- Buff/debuff icons, cursor glow tail, tooltip styling and font updates no longer create new tables on every tooltip or frame
+- Tooltip lines are looked up once and reused instead of building their names every time
+- Inspect data is cached per player and capped in size
+
+### Removed
+- Debug slash commands; `/et` opens settings, `/et enable`, `/et disable` and the ring/glow show, hide and toggle commands remain
+- Unused internal modules, settings and translation strings left over from older versions
+
+### Changed
+- Settings pages that had tabs across the top now list them in the left sidebar under their section
+- Each settings page shows its name at the top
+- The settings sidebar scrolls when the list is longer than the window
+- Cursor Glow and Ring settings show all their sections on one page
+- Clicking a line on the Overview page opens the page for that setting
+- Updated for WoW 12.2.0
+
 ## v27.03.26.5f
 
 ### Fixed

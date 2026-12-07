@@ -9,44 +9,41 @@
 # Ace3 Libraries
 embeds.xml
 
-# Localization (WoW auto-loads correct locale)
+# Localization
 Localization\Localization.lua
+Localization\deDE.lua
+Localization\esES.lua
+Localization\frFR.lua
+Localization\koKR.lua
+Localization\ruRU.lua
+Localization\zhCN.lua
+Localization\zhTW.lua
 
-
-# Core modules (essential - always loaded)
-Core\ErrorHandler.lua
+# Core
 Core\APICompatibility.lua
 Core\ForeverTalents.lua
 Core\Utils.lua
 Modules\FontManager.lua
-Modules\MemoryPool.lua
-Modules\CacheManager.lua
-Modules\IterationUtils.lua
-
 Core\ColorUtils.lua
 Core\TooltipStyling.lua
 Core\TooltipAnchoring.lua
 Data\StaticData.lua
-Modules\Config.lua
 Modules\Tooltip.lua
 Modules\CursorGlow.lua
 Modules\Ring.lua
-
-# Modular Core System (extracted from Core.lua to maintain file size targets)
 Core\Events.lua
 
-
-# Modular UI System (replaces massive config table in Core.lua)
+# Configuration UI
 UI\Config\General.lua
 UI\Config\PlayerInfo.lua
-UI\Config\Appearance.lua  
+UI\Config\Appearance.lua
 UI\Config\Features.lua
 UI\Config\TrueStat.lua
 UI\Config\Cursor.lua
 UI\ConfigManager.lua
 UI\Settings.lua
 
-# Optional modules (loaded when features are enabled - conditional initialization saves memory)
+# Feature modules
 Modules\TextFiltering.lua
 Modules\MythicPlusInfo.lua
 Modules\PvPInfo.lua
@@ -55,5 +52,5 @@ Modules\StatValues.lua
 Modules\MountInfo.lua
 Modules\UnitAuras.lua
 
-# Main initialization (ConfigManager system)
+# Entry point
 Core.lua

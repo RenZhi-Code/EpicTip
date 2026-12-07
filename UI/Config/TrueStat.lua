@@ -1,14 +1,12 @@
 local addonName, ET = ...
 
-ET.UI = ET.UI or {}
-ET.UI.Config = ET.UI.Config or {}
+local Config = ET.UI.Config
+local Disabled = Config.Disabled
 local L = ET.L
 
--- Check game version
 local isRetail = ET.APICompatibility.isRetail
 
--- TrueStat Configuration Panel
-function ET.UI.Config.GetTrueStatConfig()
+function Config.GetTrueStatConfig()
     local config = {
         name = "|cFFFFD700TrueStat|r",
         type = "group",
@@ -39,11 +37,10 @@ function ET.UI.Config.GetTrueStatConfig()
                         type = "toggle",
                         order = 2,
                         width = "full",
-                        disabled = function() return not EpicTipDB.enabled end,
+                        disabled = Disabled,
                         get = function() return EpicTipDB.showItemInfo end,
                         set = function(_, val)
                             EpicTipDB.showItemInfo = val
-                            if ET and ET.SaveConfig then ET:SaveConfig() end
                         end,
                     },
                 }
@@ -51,7 +48,7 @@ function ET.UI.Config.GetTrueStatConfig()
         }
     }
 
-    -- Only add True Stat Values in Retail (Classic doesn't have Versatility/Mastery/etc)
+    -- classic has no versatility or mastery, so stat values are retail only
     if isRetail then
         config.args.statValues = {
                 name = "|cFF98FB98True Stat Values|r",
@@ -70,11 +67,10 @@ function ET.UI.Config.GetTrueStatConfig()
                         type = "toggle",
                         order = 2,
                         width = "full",
-                        disabled = function() return not EpicTipDB.enabled end,
+                        disabled = Disabled,
                         get = function() return EpicTipDB.showStatValues end,
                         set = function(_, val)
                             EpicTipDB.showStatValues = val
-                            if ET and ET.SaveConfig then ET:SaveConfig() end
                         end,
                     },
                 }

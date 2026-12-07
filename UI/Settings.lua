@@ -1,4 +1,6 @@
 local addonName, ET = ...
+
+-- the settings window: sidebar of sections, an overview page and AceConfig pages
 local UI = {}
 ET.SettingsUI = UI
 
@@ -223,8 +225,7 @@ local function NavButton(key, top)
     return b
 end
 
--- Sidebar: each section is a heading; its tabs (child groups) sit under it as
--- indented sub-pages, the same layout as ChatterNatter's settings.
+-- tabs go in the sidebar as sub-pages, not across the top
 local function BuildSidebar()
     local options = ET.ConfigManager.GetOptionsTable()
     wipe(pages)
@@ -303,7 +304,6 @@ function UI.ShowPage(...)
 end
 
 function UI.Open()
-    if not EpicTipDB then return false end
     if not window then
         window = CreateFrame("Frame", "EpicTipSettingsWindow", UIParent, "BackdropTemplate")
         window:SetSize(960, 640)

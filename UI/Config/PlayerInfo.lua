@@ -1,14 +1,12 @@
 local addonName, ET = ...
 
-ET.UI = ET.UI or {}
-ET.UI.Config = ET.UI.Config or {}
+local Config = ET.UI.Config
+local Disabled = Config.Disabled
 local L = ET.L
 
--- Check game version for retail-only features
 local isRetail = ET.APICompatibility.isRetail
 
--- Player Info Configuration Panel
-function ET.UI.Config.GetPlayerInfoConfig()
+function Config.GetPlayerInfoConfig()
     return {
         name = "|cFF87CEEBPlayer Info|r",
         type = "group",
@@ -39,8 +37,8 @@ function ET.UI.Config.GetPlayerInfoConfig()
                         type = "toggle",
                         order = 1.5,
                         width = "full",
-                        disabled = function() return not (EpicTipDB and EpicTipDB.enabled) end,
-                        get = function() return EpicTipDB and EpicTipDB.showSpec end,
+                        disabled = Disabled,
+                        get = function() return EpicTipDB.showSpec end,
                         set = function(_, value)
                             EpicTipDB.showSpec = value
                             ET.ConfigManager.ClearCache()
@@ -52,11 +50,10 @@ function ET.UI.Config.GetPlayerInfoConfig()
                         type = "toggle",
                         order = 2,
                         width = "full",
-                        disabled = function() return not (EpicTipDB and EpicTipDB.enabled) end,
-                        get = function() return EpicTipDB and EpicTipDB.showIlvl end,
-                        set = function(_, val) 
-                            if EpicTipDB then EpicTipDB.showIlvl = val end
-                            if ET and ET.SaveConfig then ET:SaveConfig() end
+                        disabled = Disabled,
+                        get = function() return EpicTipDB.showIlvl end,
+                        set = function(_, val)
+                            EpicTipDB.showIlvl = val
                         end,
                     },
                 }
@@ -78,11 +75,10 @@ function ET.UI.Config.GetPlayerInfoConfig()
                         type = "toggle",
                         order = 2,
                         width = "full",
-                        disabled = function() return not (EpicTipDB and EpicTipDB.enabled) end,
-                        get = function() return EpicTipDB and EpicTipDB.showClassIcon end,
-                        set = function(_, val) 
-                            if EpicTipDB then EpicTipDB.showClassIcon = val end
-                            if ET and ET.SaveConfig then ET:SaveConfig() end
+                        disabled = Disabled,
+                        get = function() return EpicTipDB.showClassIcon end,
+                        set = function(_, val)
+                            EpicTipDB.showClassIcon = val
                         end,
                     },
                     showRoleIcon = {
@@ -91,11 +87,10 @@ function ET.UI.Config.GetPlayerInfoConfig()
                         type = "toggle",
                         order = 3,
                         width = "full",
-                        disabled = function() return not (EpicTipDB and EpicTipDB.enabled) end,
-                        get = function() return EpicTipDB and EpicTipDB.showRoleIcon end,
-                        set = function(_, val) 
-                            if EpicTipDB then EpicTipDB.showRoleIcon = val end
-                            if ET and ET.SaveConfig then ET:SaveConfig() end
+                        disabled = Disabled,
+                        get = function() return EpicTipDB.showRoleIcon end,
+                        set = function(_, val)
+                            EpicTipDB.showRoleIcon = val
                         end,
                     },
                 }
@@ -117,11 +112,10 @@ function ET.UI.Config.GetPlayerInfoConfig()
                         type = "toggle",
                         order = 2,
                         width = "full",
-                        disabled = function() return not (EpicTipDB and EpicTipDB.enabled) end,
-                        get = function() return EpicTipDB and EpicTipDB.showGuildRank end,
-                        set = function(_, val) 
-                            if EpicTipDB then EpicTipDB.showGuildRank = val end
-                            if ET and ET.SaveConfig then ET:SaveConfig() end
+                        disabled = Disabled,
+                        get = function() return EpicTipDB.showGuildRank end,
+                        set = function(_, val)
+                            EpicTipDB.showGuildRank = val
                         end,
                     },
                     showTarget = {
@@ -130,11 +124,10 @@ function ET.UI.Config.GetPlayerInfoConfig()
                         type = "toggle",
                         order = 3,
                         width = "full",
-                        disabled = function() return not (EpicTipDB and EpicTipDB.enabled) end,
-                        get = function() return EpicTipDB and EpicTipDB.showTarget end,
+                        disabled = Disabled,
+                        get = function() return EpicTipDB.showTarget end,
                         set = function(_, val)
-                            if EpicTipDB then EpicTipDB.showTarget = val end
-                            if ET and ET.SaveConfig then ET:SaveConfig() end
+                            EpicTipDB.showTarget = val
                         end,
                     },
                 }
@@ -157,11 +150,10 @@ function ET.UI.Config.GetPlayerInfoConfig()
                         type = "toggle",
                         order = 2,
                         width = "full",
-                        disabled = function() return not (EpicTipDB and EpicTipDB.enabled) end,
-                        get = function() return EpicTipDB and EpicTipDB.hideHealthBar end,
+                        disabled = Disabled,
+                        get = function() return EpicTipDB.hideHealthBar end,
                         set = function(_, val)
-                            if EpicTipDB then EpicTipDB.hideHealthBar = val end
-                            if ET and ET.SaveConfig then ET:SaveConfig() end
+                            EpicTipDB.hideHealthBar = val
                         end,
                     },
                     hideNPCHealthBar = {
@@ -170,11 +162,10 @@ function ET.UI.Config.GetPlayerInfoConfig()
                         type = "toggle",
                         order = 3,
                         width = "full",
-                        disabled = function() return not (EpicTipDB and EpicTipDB.enabled) end,
-                        get = function() return EpicTipDB and EpicTipDB.hideNPCHealthBar end,
+                        disabled = Disabled,
+                        get = function() return EpicTipDB.hideNPCHealthBar end,
                         set = function(_, val)
-                            if EpicTipDB then EpicTipDB.hideNPCHealthBar = val end
-                            if ET and ET.SaveConfig then ET:SaveConfig() end
+                            EpicTipDB.hideNPCHealthBar = val
                         end,
                     },
                 }

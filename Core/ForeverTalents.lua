@@ -58,7 +58,7 @@ function talents.GetSpec(unit)
         if ownSpec == nil then ownSpec = Read(unit, C_ClassTalents.GetActiveConfigID()) end
         return ownSpec or ""
     end
-    if not EpicTipDB or not EpicTipDB.enableInspect then return "" end
+    if not EpicTipDB.enableInspect then return "" end
     local guid = UnitGUID(unit)
     if IsSecret(guid) or not guid then return "" end
     local entry = cache[guid]

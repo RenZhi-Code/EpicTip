@@ -12,11 +12,9 @@ local select, pairs = select, pairs
 local PlaySound = PlaySound
 local CreateFrame, UIParent = CreateFrame, UIParent
 
--- The global SetDesaturation helper was removed from retail FrameXML; fall back to the texture method.
-local SetDesaturation = SetDesaturation or function(texture, desaturation)
-	if texture and texture.SetDesaturated then
-		texture:SetDesaturated(desaturation and true or false)
-	end
+-- global SetDesaturation is gone on 12.x
+local function SetDesaturation(tex, on)
+	tex:SetDesaturated(on)
 end
 
 --[[-----------------------------------------------------------------------------

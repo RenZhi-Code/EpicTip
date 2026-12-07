@@ -1,27 +1,10 @@
 local addonName, ET = ...
 
-ET.UI = ET.UI or {}
-ET.UI.Config = ET.UI.Config or {}
+local Config = ET.UI.Config
+local Disabled = Config.Disabled
 local L = ET.L
 
--- Appearance Configuration Panel
-function ET.UI.Config.GetAppearanceConfig()
-    -- Validate database exists before creating config
-    if not EpicTipDB then
-        return {
-            name = "|cFFDDA0DDAppearance|r",
-            type = "group",
-            order = 3,
-            args = {
-                loading = {
-                    name = "Appearance loading... (Database not ready)",
-                    type = "description",
-                    order = 1
-                }
-            }
-        }
-    end
-    
+function Config.GetAppearanceConfig()
     return {
         name = "|cFFDDA0DDAppearance|r",
         type = "group",
@@ -51,15 +34,14 @@ function ET.UI.Config.GetAppearanceConfig()
                         type = "color",
                         order = 2,
                         hasAlpha = true,
-                        disabled = function() return not (EpicTipDB and EpicTipDB.enabled) end,
+                        disabled = Disabled,
                         get = function()
-                            if not EpicTipDB or not EpicTipDB.backgroundColor then return 0, 0, 0, 0.8 end
+                            if not EpicTipDB.backgroundColor then return 0, 0, 0, 0.8 end
                             local c = EpicTipDB.backgroundColor
                             return c.r, c.g, c.b, c.a
                         end,
                         set = function(_, r, g, b, a)
-                            if EpicTipDB then EpicTipDB.backgroundColor = { r = r, g = g, b = b, a = a } end
-                            if ET and ET.SaveConfig then ET:SaveConfig() end
+                            EpicTipDB.backgroundColor = { r = r, g = g, b = b, a = a }
                         end,
                     },
                     backgroundOpacity = {
@@ -71,11 +53,10 @@ function ET.UI.Config.GetAppearanceConfig()
                         max = 1,
                         step = 0.05,
                         isPercent = true,
-                        disabled = function() return not (EpicTipDB and EpicTipDB.enabled) end,
-                        get = function() return EpicTipDB and EpicTipDB.backgroundOpacity or 0.8 end,
+                        disabled = Disabled,
+                        get = function() return EpicTipDB.backgroundOpacity or 0.8 end,
                         set = function(_, val)
-                            if EpicTipDB then EpicTipDB.backgroundOpacity = val end
-                            if ET and ET.SaveConfig then ET:SaveConfig() end
+                            EpicTipDB.backgroundOpacity = val
                         end,
                     },
                     backgroundFade = {
@@ -83,11 +64,10 @@ function ET.UI.Config.GetAppearanceConfig()
                         desc = "Apply a fade effect to the tooltip background",
                         type = "toggle",
                         order = 3,
-                        disabled = function() return not (EpicTipDB and EpicTipDB.enabled) end,
-                        get = function() return EpicTipDB and EpicTipDB.backgroundFade end,
+                        disabled = Disabled,
+                        get = function() return EpicTipDB.backgroundFade end,
                         set = function(_, val)
-                            if EpicTipDB then EpicTipDB.backgroundFade = val end
-                            if ET and ET.SaveConfig then ET:SaveConfig() end
+                            EpicTipDB.backgroundFade = val
                         end,
                     },
                     reactionColoredBackground = {
@@ -95,11 +75,10 @@ function ET.UI.Config.GetAppearanceConfig()
                         desc = "Color the background based on unit reaction (hostile = red, friendly = green, etc.)",
                         type = "toggle",
                         order = 4,
-                        disabled = function() return not (EpicTipDB and EpicTipDB.enabled) end,
-                        get = function() return EpicTipDB and EpicTipDB.reactionColoredBackground end,
-                        set = function(_, val) 
-                            if EpicTipDB then EpicTipDB.reactionColoredBackground = val end
-                            if ET and ET.SaveConfig then ET:SaveConfig() end
+                        disabled = Disabled,
+                        get = function() return EpicTipDB.reactionColoredBackground end,
+                        set = function(_, val)
+                            EpicTipDB.reactionColoredBackground = val
                         end,
                     },
                     classColoredBackground = {
@@ -107,11 +86,10 @@ function ET.UI.Config.GetAppearanceConfig()
                         desc = "Color the background based on the player's class color",
                         type = "toggle",
                         order = 5,
-                        disabled = function() return not (EpicTipDB and EpicTipDB.enabled) end,
-                        get = function() return EpicTipDB and EpicTipDB.classColoredBackground end,
-                        set = function(_, val) 
-                            if EpicTipDB then EpicTipDB.classColoredBackground = val end
-                            if ET and ET.SaveConfig then ET:SaveConfig() end
+                        disabled = Disabled,
+                        get = function() return EpicTipDB.classColoredBackground end,
+                        set = function(_, val)
+                            EpicTipDB.classColoredBackground = val
                         end,
                     },
                 }
@@ -133,15 +111,14 @@ function ET.UI.Config.GetAppearanceConfig()
                         type = "color",
                         order = 2,
                         hasAlpha = true,
-                        disabled = function() return not (EpicTipDB and EpicTipDB.enabled) end,
-                        get = function() 
-                            if not EpicTipDB or not EpicTipDB.borderColor then return 0.3, 0.3, 0.4, 1.0 end
+                        disabled = Disabled,
+                        get = function()
+                            if not EpicTipDB.borderColor then return 0.3, 0.3, 0.4, 1.0 end
                             local c = EpicTipDB.borderColor
                             return c.r, c.g, c.b, c.a
                         end,
                         set = function(_, r, g, b, a)
-                            if EpicTipDB then EpicTipDB.borderColor = { r = r, g = g, b = b, a = a } end
-                            if ET and ET.SaveConfig then ET:SaveConfig() end
+                            EpicTipDB.borderColor = { r = r, g = g, b = b, a = a }
                         end,
                     },
                     borderWidth = {
@@ -152,11 +129,10 @@ function ET.UI.Config.GetAppearanceConfig()
                         min = 1,
                         max = 10,
                         step = 1,
-                        disabled = function() return not (EpicTipDB and EpicTipDB.enabled) end,
-                        get = function() return EpicTipDB and EpicTipDB.borderWidth end,
-                        set = function(_, val) 
-                            if EpicTipDB then EpicTipDB.borderWidth = val end
-                            if ET and ET.SaveConfig then ET:SaveConfig() end
+                        disabled = Disabled,
+                        get = function() return EpicTipDB.borderWidth end,
+                        set = function(_, val)
+                            EpicTipDB.borderWidth = val
                         end,
                     },
                     maxTooltipWidth = {
@@ -167,11 +143,10 @@ function ET.UI.Config.GetAppearanceConfig()
                         min = 300,
                         max = 900,
                         step = 10,
-                        disabled = function() return not (EpicTipDB and EpicTipDB.enabled) end,
-                        get = function() return EpicTipDB and EpicTipDB.maxTooltipWidth or 550 end,
-                        set = function(_, val) 
-                            if EpicTipDB then EpicTipDB.maxTooltipWidth = val end
-                            if ET and ET.SaveConfig then ET:SaveConfig() end
+                        disabled = Disabled,
+                        get = function() return EpicTipDB.maxTooltipWidth or 550 end,
+                        set = function(_, val)
+                            EpicTipDB.maxTooltipWidth = val
                         end,
                     },
                     classColoredBorder = {
@@ -179,11 +154,10 @@ function ET.UI.Config.GetAppearanceConfig()
                         desc = "Color the border based on the player's class color",
                         type = "toggle",
                         order = 4,
-                        disabled = function() return not (EpicTipDB and EpicTipDB.enabled) end,
-                        get = function() return EpicTipDB and EpicTipDB.classColoredBorder end,
-                        set = function(_, val) 
-                            if EpicTipDB then EpicTipDB.classColoredBorder = val end
-                            if ET and ET.SaveConfig then ET:SaveConfig() end
+                        disabled = Disabled,
+                        get = function() return EpicTipDB.classColoredBorder end,
+                        set = function(_, val)
+                            EpicTipDB.classColoredBorder = val
                         end,
                     },
                 }
@@ -204,11 +178,10 @@ function ET.UI.Config.GetAppearanceConfig()
                         desc = "Remove specialization and class text lines (e.g., 'Shadow Priest')",
                         type = "toggle",
                         order = 2,
-                        disabled = function() return not (EpicTipDB and EpicTipDB.enabled) end,
-                        get = function() return EpicTipDB and EpicTipDB.hideSpecializationAndClassText end,
-                        set = function(_, val) 
-                            if EpicTipDB then EpicTipDB.hideSpecializationAndClassText = val end
-                            if ET and ET.SaveConfig then ET:SaveConfig() end
+                        disabled = Disabled,
+                        get = function() return EpicTipDB.hideSpecializationAndClassText end,
+                        set = function(_, val)
+                            EpicTipDB.hideSpecializationAndClassText = val
                         end,
                     },
                     hidePvpText = {
@@ -216,11 +189,10 @@ function ET.UI.Config.GetAppearanceConfig()
                         desc = "Remove 'PvP Enabled' text from tooltips",
                         type = "toggle",
                         order = 3,
-                        disabled = function() return not (EpicTipDB and EpicTipDB.enabled) end,
-                        get = function() return EpicTipDB and EpicTipDB.hidePvpText end,
-                        set = function(_, val) 
-                            if EpicTipDB then EpicTipDB.hidePvpText = val end
-                            if ET and ET.SaveConfig then ET:SaveConfig() end
+                        disabled = Disabled,
+                        get = function() return EpicTipDB.hidePvpText end,
+                        set = function(_, val)
+                            EpicTipDB.hidePvpText = val
                         end,
                     },
                     hideRightClickText = {
@@ -228,11 +200,10 @@ function ET.UI.Config.GetAppearanceConfig()
                         desc = "Remove 'Right click for more options' text from tooltips",
                         type = "toggle",
                         order = 4,
-                        disabled = function() return not (EpicTipDB and EpicTipDB.enabled) end,
-                        get = function() return EpicTipDB and EpicTipDB.hideRightClickText end,
-                        set = function(_, val) 
-                            if EpicTipDB then EpicTipDB.hideRightClickText = val end
-                            if ET and ET.SaveConfig then ET:SaveConfig() end
+                        disabled = Disabled,
+                        get = function() return EpicTipDB.hideRightClickText end,
+                        set = function(_, val)
+                            EpicTipDB.hideRightClickText = val
                         end,
                     },
                     fontHeader = {
@@ -260,26 +231,21 @@ function ET.UI.Config.GetAppearanceConfig()
                             ["Fonts\\ROADWAY.TTF"] = "Roadway",
                             ["Fonts\\FRITZ.TTF"] = "Fritz"
                         },
-                        disabled = function() return not (EpicTipDB and EpicTipDB.enabled) end,
-                        get = function() return EpicTipDB and EpicTipDB.fontFamily or "Fonts\\FRIZQT__.TTF" end,
-                        set = function(_, val) 
-                            if EpicTipDB then 
-                                EpicTipDB.fontFamily = val
-                                if ET.FontManager then ET.FontManager.fontsInitialized = false end
-                            end
-                            if ET and ET.SaveConfig then ET:SaveConfig() end
+                        disabled = Disabled,
+                        get = function() return EpicTipDB.fontFamily or "Fonts\\FRIZQT__.TTF" end,
+                        set = function(_, val)
+                            EpicTipDB.fontFamily = val
+                            ET.FontManager.fontsInitialized = false
                         end,
                     },
                     fontDemo = {
-                        name = "Font Preview",
                         type = "description",
                         order = 6.5,
                         width = 0.8,
                         fontSize = "medium",
-                        get = function()
-                            local fontPath = (EpicTipDB and EpicTipDB.fontFamily) or "Fonts\\FRIZQT__.TTF"
-                            local titleSize = (EpicTipDB and EpicTipDB.titleFontSize) or 14
-                            local infoSize = (EpicTipDB and EpicTipDB.infoFontSize) or 12
+                        name = function()
+                            local titleSize = EpicTipDB.titleFontSize or 14
+                            local infoSize = EpicTipDB.infoFontSize or 12
                             return string.format("|cFFFFD700Title Text (%d)|r\n|cFFFFFFFFInfo Text (%d)|r\n|cFF00FF00Header Text|r\n|cFFCCCCCCDescription Text|r", titleSize, infoSize)
                         end,
                     },
@@ -292,14 +258,11 @@ function ET.UI.Config.GetAppearanceConfig()
                         min = 8,
                         max = 20,
                         step = 1,
-                        disabled = function() return not (EpicTipDB and EpicTipDB.enabled) end,
-                        get = function() return EpicTipDB and EpicTipDB.titleFontSize or 14 end,
-                        set = function(_, val) 
-                            if EpicTipDB then 
-                                EpicTipDB.titleFontSize = val
-                                if ET.FontManager then ET.FontManager.fontsInitialized = false end
-                            end
-                            if ET and ET.SaveConfig then ET:SaveConfig() end
+                        disabled = Disabled,
+                        get = function() return EpicTipDB.titleFontSize or 14 end,
+                        set = function(_, val)
+                            EpicTipDB.titleFontSize = val
+                            ET.FontManager.fontsInitialized = false
                         end,
                     },
                     infoFontSize = {
@@ -311,14 +274,11 @@ function ET.UI.Config.GetAppearanceConfig()
                         min = 8,
                         max = 18,
                         step = 1,
-                        disabled = function() return not (EpicTipDB and EpicTipDB.enabled) end,
-                        get = function() return EpicTipDB and EpicTipDB.infoFontSize or 12 end,
-                        set = function(_, val) 
-                            if EpicTipDB then 
-                                EpicTipDB.infoFontSize = val
-                                if ET.FontManager then ET.FontManager.fontsInitialized = false end
-                            end
-                            if ET and ET.SaveConfig then ET:SaveConfig() end
+                        disabled = Disabled,
+                        get = function() return EpicTipDB.infoFontSize or 12 end,
+                        set = function(_, val)
+                            EpicTipDB.infoFontSize = val
+                            ET.FontManager.fontsInitialized = false
                         end,
                     },
                     headerFontSize = {
@@ -330,14 +290,11 @@ function ET.UI.Config.GetAppearanceConfig()
                         min = 8,
                         max = 18,
                         step = 1,
-                        disabled = function() return not (EpicTipDB and EpicTipDB.enabled) end,
-                        get = function() return EpicTipDB and EpicTipDB.headerFontSize or 13 end,
-                        set = function(_, val) 
-                            if EpicTipDB then 
-                                EpicTipDB.headerFontSize = val
-                                if ET.FontManager then ET.FontManager.fontsInitialized = false end
-                            end
-                            if ET and ET.SaveConfig then ET:SaveConfig() end
+                        disabled = Disabled,
+                        get = function() return EpicTipDB.headerFontSize or 13 end,
+                        set = function(_, val)
+                            EpicTipDB.headerFontSize = val
+                            ET.FontManager.fontsInitialized = false
                         end,
                     },
                     descriptionFontSize = {
@@ -349,14 +306,11 @@ function ET.UI.Config.GetAppearanceConfig()
                         min = 8,
                         max = 16,
                         step = 1,
-                        disabled = function() return not (EpicTipDB and EpicTipDB.enabled) end,
-                        get = function() return EpicTipDB and EpicTipDB.descriptionFontSize or 11 end,
-                        set = function(_, val) 
-                            if EpicTipDB then 
-                                EpicTipDB.descriptionFontSize = val
-                                if ET.FontManager then ET.FontManager.fontsInitialized = false end
-                            end
-                            if ET and ET.SaveConfig then ET:SaveConfig() end
+                        disabled = Disabled,
+                        get = function() return EpicTipDB.descriptionFontSize or 11 end,
+                        set = function(_, val)
+                            EpicTipDB.descriptionFontSize = val
+                            ET.FontManager.fontsInitialized = false
                         end,
                     },
                     resetFontSizes = {
@@ -365,19 +319,13 @@ function ET.UI.Config.GetAppearanceConfig()
                         type = "execute",
                         order = 11,
                         width = 0.8,
-                        disabled = function() return not (EpicTipDB and EpicTipDB.enabled) end,
+                        disabled = Disabled,
                         func = function()
-                            if EpicTipDB then
-                                EpicTipDB.titleFontSize = 14
-                                EpicTipDB.infoFontSize = 12
-                                EpicTipDB.headerFontSize = 13
-                                EpicTipDB.descriptionFontSize = 11
-                                if ET.FontManager then ET.FontManager.fontsInitialized = false end
-                                if EpicTipDB.debugMode then
-                                    print("|cFF00FF00EpicTip:|r Font sizes reset to defaults.")
-                                end
-                            end
-                            if ET and ET.SaveConfig then ET:SaveConfig() end
+                            EpicTipDB.titleFontSize = 14
+                            EpicTipDB.infoFontSize = 12
+                            EpicTipDB.headerFontSize = 13
+                            EpicTipDB.descriptionFontSize = 11
+                            ET.FontManager.fontsInitialized = false
                         end,
                     },
                 }

@@ -1,30 +1,12 @@
 local addonName, ET = ...
 
-ET.UI = ET.UI or {}
-ET.UI.Config = ET.UI.Config or {}
+local Config = ET.UI.Config
+local Disabled = Config.Disabled
 local L = ET.L
 
--- Check game version for retail-only features
 local isRetail = ET.APICompatibility.isRetail
 
--- Features Configuration Panel
-function ET.UI.Config.GetFeaturesConfig()
-    -- Validate database exists before creating config
-    if not EpicTipDB then
-        return {
-            name = "|cFFFF69B4Features|r",
-            type = "group",
-            order = 4,
-            args = {
-                loading = {
-                    name = "Features loading... (Database not ready)",
-                    type = "description",
-                    order = 1
-                }
-            }
-        }
-    end
-
+function Config.GetFeaturesConfig()
     local config = {
         name = "|cFFFF69B4Features|r",
         type = "group",
@@ -40,7 +22,7 @@ function ET.UI.Config.GetFeaturesConfig()
         }
     }
 
-    -- Only add Competitive section in Retail (Mythic+ and modern PvP)
+    -- mythic+ and rated pvp are retail only
     if isRetail then
         config.args.competitive = {
                 name = "|cFFFF6347Competitive|r",
@@ -59,11 +41,10 @@ function ET.UI.Config.GetFeaturesConfig()
                         type = "toggle",
                         order = 2,
                         width = "full",
-                        disabled = function() return not (EpicTipDB and EpicTipDB.enabled) end,
-                        get = function() return EpicTipDB and EpicTipDB.showMythicRating end,
-                        set = function(_, val) 
-                            if EpicTipDB then EpicTipDB.showMythicRating = val end
-                            if ET and ET.SaveConfig then ET:SaveConfig() end
+                        disabled = Disabled,
+                        get = function() return EpicTipDB.showMythicRating end,
+                        set = function(_, val)
+                            EpicTipDB.showMythicRating = val
                         end,
                     },
                     mythicRatingFormat = {
@@ -72,17 +53,16 @@ function ET.UI.Config.GetFeaturesConfig()
                         type = "select",
                         order = 3,
                         width = "full",
-                        disabled = function() return not (EpicTipDB and EpicTipDB.enabled and EpicTipDB.showMythicRating) end,
+                        disabled = function() return not (EpicTipDB.enabled and EpicTipDB.showMythicRating) end,
                         values = {
                             ["score"] = L["Score Only"],
                     ["key"] = L["Highest Key Only"],
                     ["both"] = L["Score + Highest Key"],
                     ["detailed"] = L["Detailed Stats"]
                         },
-                        get = function() return EpicTipDB and EpicTipDB.mythicRatingFormat end,
-                        set = function(_, val) 
-                            if EpicTipDB then EpicTipDB.mythicRatingFormat = val end
-                            if ET and ET.SaveConfig then ET:SaveConfig() end
+                        get = function() return EpicTipDB.mythicRatingFormat end,
+                        set = function(_, val)
+                            EpicTipDB.mythicRatingFormat = val
                         end,
                     },
                     mythicRatingDetails = {
@@ -91,11 +71,10 @@ function ET.UI.Config.GetFeaturesConfig()
                         type = "toggle",
                         order = 4,
                         width = "full",
-                        disabled = function() return not (EpicTipDB and EpicTipDB.enabled and EpicTipDB.showMythicRating) end,
-                        get = function() return EpicTipDB and EpicTipDB.mythicRatingDetails end,
-                        set = function(_, val) 
-                            if EpicTipDB then EpicTipDB.mythicRatingDetails = val end
-                            if ET and ET.SaveConfig then ET:SaveConfig() end
+                        disabled = function() return not (EpicTipDB.enabled and EpicTipDB.showMythicRating) end,
+                        get = function() return EpicTipDB.mythicRatingDetails end,
+                        set = function(_, val)
+                            EpicTipDB.mythicRatingDetails = val
                         end,
                     },
                     showPvPRating = {
@@ -104,18 +83,17 @@ function ET.UI.Config.GetFeaturesConfig()
                         type = "toggle",
                         order = 5,
                         width = "full",
-                        disabled = function() return not (EpicTipDB and EpicTipDB.enabled) end,
-                        get = function() return EpicTipDB and EpicTipDB.showPvPRating end,
-                        set = function(_, val) 
-                            if EpicTipDB then EpicTipDB.showPvPRating = val end
-                            if ET and ET.SaveConfig then ET:SaveConfig() end
+                        disabled = Disabled,
+                        get = function() return EpicTipDB.showPvPRating end,
+                        set = function(_, val)
+                            EpicTipDB.showPvPRating = val
                         end,
                     },
                 }
             }
         end
 
-    -- Only add World Content section with MountInfo in Retail
+    -- mount info is retail only
     if isRetail then
         config.args.world = {
                 name = "|cFF98FB98World Content|r",
@@ -134,18 +112,17 @@ function ET.UI.Config.GetFeaturesConfig()
                         type = "toggle",
                         order = 3,
                         width = "full",
-                        disabled = function() return not (EpicTipDB and EpicTipDB.enabled) end,
-                        get = function() return EpicTipDB and EpicTipDB.showMountInfo end,
+                        disabled = Disabled,
+                        get = function() return EpicTipDB.showMountInfo end,
                         set = function(_, val)
-                            if EpicTipDB then EpicTipDB.showMountInfo = val end
-                            if ET and ET.SaveConfig then ET:SaveConfig() end
+                            EpicTipDB.showMountInfo = val
                         end,
                     },
                 }
             }
         end
 
-    -- Unit Status & Auras section (All versions)
+    -- unit status and auras work on every client
     config.args.unitStatus = {
         name = "|cFF87CEEB Unit Status|r",
         type = "group",
@@ -157,7 +134,7 @@ function ET.UI.Config.GetFeaturesConfig()
                 order = 1,
                 fontSize = "medium",
             },
-            -- Buff/Debuff Display
+            -- buffs and debuffs
             aurasHeader = {
                 name = "|cFFFFD700Buff/Debuff Display|r",
                 type = "header",
@@ -169,11 +146,10 @@ function ET.UI.Config.GetFeaturesConfig()
                 type = "toggle",
                 order = 3,
                 width = "full",
-                disabled = function() return not (EpicTipDB and EpicTipDB.enabled) end,
-                get = function() return EpicTipDB and EpicTipDB.showAuras end,
+                disabled = Disabled,
+                get = function() return EpicTipDB.showAuras end,
                 set = function(_, val)
-                    if EpicTipDB then EpicTipDB.showAuras = val end
-                    if ET and ET.SaveConfig then ET:SaveConfig() end
+                    EpicTipDB.showAuras = val
                 end,
             },
             showBuffs = {
@@ -182,11 +158,10 @@ function ET.UI.Config.GetFeaturesConfig()
                 type = "toggle",
                 order = 4,
                 width = "normal",
-                disabled = function() return not (EpicTipDB and EpicTipDB.enabled and EpicTipDB.showAuras) end,
-                get = function() return EpicTipDB and EpicTipDB.showBuffs ~= false end,
+                disabled = function() return not (EpicTipDB.enabled and EpicTipDB.showAuras) end,
+                get = function() return EpicTipDB.showBuffs ~= false end,
                 set = function(_, val)
-                    if EpicTipDB then EpicTipDB.showBuffs = val end
-                    if ET and ET.SaveConfig then ET:SaveConfig() end
+                    EpicTipDB.showBuffs = val
                 end,
             },
             showDebuffs = {
@@ -195,11 +170,10 @@ function ET.UI.Config.GetFeaturesConfig()
                 type = "toggle",
                 order = 5,
                 width = "normal",
-                disabled = function() return not (EpicTipDB and EpicTipDB.enabled and EpicTipDB.showAuras) end,
-                get = function() return EpicTipDB and EpicTipDB.showDebuffs ~= false end,
+                disabled = function() return not (EpicTipDB.enabled and EpicTipDB.showAuras) end,
+                get = function() return EpicTipDB.showDebuffs ~= false end,
                 set = function(_, val)
-                    if EpicTipDB then EpicTipDB.showDebuffs = val end
-                    if ET and ET.SaveConfig then ET:SaveConfig() end
+                    EpicTipDB.showDebuffs = val
                 end,
             },
             showOnlyMyAuras = {
@@ -208,11 +182,10 @@ function ET.UI.Config.GetFeaturesConfig()
                 type = "toggle",
                 order = 6,
                 width = "full",
-                disabled = function() return not (EpicTipDB and EpicTipDB.enabled and EpicTipDB.showAuras) end,
-                get = function() return EpicTipDB and EpicTipDB.showOnlyMyAuras end,
+                disabled = function() return not (EpicTipDB.enabled and EpicTipDB.showAuras) end,
+                get = function() return EpicTipDB.showOnlyMyAuras end,
                 set = function(_, val)
-                    if EpicTipDB then EpicTipDB.showOnlyMyAuras = val end
-                    if ET and ET.SaveConfig then ET:SaveConfig() end
+                    EpicTipDB.showOnlyMyAuras = val
                 end,
             },
             maxAurasDisplay = {
@@ -223,11 +196,10 @@ function ET.UI.Config.GetFeaturesConfig()
                 min = 4,
                 max = 16,
                 step = 1,
-                disabled = function() return not (EpicTipDB and EpicTipDB.enabled and EpicTipDB.showAuras) end,
-                get = function() return EpicTipDB and EpicTipDB.maxAurasDisplay or 8 end,
+                disabled = function() return not (EpicTipDB.enabled and EpicTipDB.showAuras) end,
+                get = function() return EpicTipDB.maxAurasDisplay or 8 end,
                 set = function(_, val)
-                    if EpicTipDB then EpicTipDB.maxAurasDisplay = val end
-                    if ET and ET.SaveConfig then ET:SaveConfig() end
+                    EpicTipDB.maxAurasDisplay = val
                 end,
             },
             auraIconSize = {
@@ -238,14 +210,13 @@ function ET.UI.Config.GetFeaturesConfig()
                 min = 14,
                 max = 32,
                 step = 1,
-                disabled = function() return not (EpicTipDB and EpicTipDB.enabled and EpicTipDB.showAuras) end,
-                get = function() return EpicTipDB and EpicTipDB.auraIconSize or 20 end,
+                disabled = function() return not (EpicTipDB.enabled and EpicTipDB.showAuras) end,
+                get = function() return EpicTipDB.auraIconSize or 20 end,
                 set = function(_, val)
-                    if EpicTipDB then EpicTipDB.auraIconSize = val end
-                    if ET and ET.SaveConfig then ET:SaveConfig() end
+                    EpicTipDB.auraIconSize = val
                 end,
             },
-            -- Unit Status section
+            -- afk/dnd, raid icon and targeted by
             statusHeader2 = {
                 name = "|cFFFFD700Unit Status & Info|r",
                 type = "header",
@@ -257,11 +228,10 @@ function ET.UI.Config.GetFeaturesConfig()
                 type = "toggle",
                 order = 11,
                 width = "full",
-                disabled = function() return not (EpicTipDB and EpicTipDB.enabled) end,
-                get = function() return EpicTipDB and EpicTipDB.showPlayerStatus end,
+                disabled = Disabled,
+                get = function() return EpicTipDB.showPlayerStatus end,
                 set = function(_, val)
-                    if EpicTipDB then EpicTipDB.showPlayerStatus = val end
-                    if ET and ET.SaveConfig then ET:SaveConfig() end
+                    EpicTipDB.showPlayerStatus = val
                 end,
             },
             showRaidIcon = {
@@ -270,11 +240,10 @@ function ET.UI.Config.GetFeaturesConfig()
                 type = "toggle",
                 order = 12,
                 width = "full",
-                disabled = function() return not (EpicTipDB and EpicTipDB.enabled) end,
-                get = function() return EpicTipDB and EpicTipDB.showRaidIcon end,
+                disabled = Disabled,
+                get = function() return EpicTipDB.showRaidIcon end,
                 set = function(_, val)
-                    if EpicTipDB then EpicTipDB.showRaidIcon = val end
-                    if ET and ET.SaveConfig then ET:SaveConfig() end
+                    EpicTipDB.showRaidIcon = val
                 end,
             },
             showTargetedBy = {
@@ -283,11 +252,10 @@ function ET.UI.Config.GetFeaturesConfig()
                 type = "toggle",
                 order = 13,
                 width = "full",
-                disabled = function() return not (EpicTipDB and EpicTipDB.enabled) end,
-                get = function() return EpicTipDB and EpicTipDB.showTargetedBy end,
+                disabled = Disabled,
+                get = function() return EpicTipDB.showTargetedBy end,
                 set = function(_, val)
-                    if EpicTipDB then EpicTipDB.showTargetedBy = val end
-                    if ET and ET.SaveConfig then ET:SaveConfig() end
+                    EpicTipDB.showTargetedBy = val
                 end,
             },
         }

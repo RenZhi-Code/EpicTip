@@ -1,11 +1,15 @@
 local addonName, ET = ...
 
-ET.UI = ET.UI or {}
-ET.UI.Config = ET.UI.Config or {}
+local Config = {}
+ET.UI = { Config = Config }
 local L = ET.L
 
--- General Configuration Panel
-function ET.UI.Config.GetGeneralConfig()
+-- shared by every section: options grey out while the addon is off
+function Config.Disabled() return not EpicTipDB.enabled end
+local Disabled = Config.Disabled
+local function NotFixed() return EpicTipDB.anchoring ~= "fixed" end
+
+function Config.GetGeneralConfig()
     return {
         name = "|cFFFFD700General|r",
         type = "group",
@@ -24,10 +28,10 @@ function ET.UI.Config.GetGeneralConfig()
                 type = "toggle",
                 order = 2,
                 width = "full",
-                get = function() return EpicTipDB and EpicTipDB.enabled end,
-                set = function(_, val) 
-                    if EpicTipDB then EpicTipDB.enabled = val end
-                    if ET and ET.SaveConfig then ET:SaveConfig() end
+                get = function() return EpicTipDB.enabled end,
+                set = function(_, val)
+                    EpicTipDB.enabled = val
+                    ET:RefreshRuntime()
                 end,
             },
             scale = {
@@ -38,11 +42,10 @@ function ET.UI.Config.GetGeneralConfig()
                 min = 0.5,
                 max = 2.0,
                 step = 0.05,
-                disabled = function() return not (EpicTipDB and EpicTipDB.enabled) end,
-                get = function() return EpicTipDB and EpicTipDB.scale end,
-                set = function(_, val) 
-                    if EpicTipDB then EpicTipDB.scale = val end
-                    if ET and ET.SaveConfig then ET:SaveConfig() end
+                disabled = Disabled,
+                get = function() return EpicTipDB.scale end,
+                set = function(_, val)
+                    EpicTipDB.scale = val
                 end,
             },
             allowRestrictedCosmetics = {
@@ -51,11 +54,10 @@ function ET.UI.Config.GetGeneralConfig()
                 type = "toggle",
                 order = 4,
                 width = "full",
-                disabled = function() return not (EpicTipDB and EpicTipDB.enabled) end,
-                get = function() return EpicTipDB and EpicTipDB.allowRestrictedCosmetics end,
+                disabled = Disabled,
+                get = function() return EpicTipDB.allowRestrictedCosmetics end,
                 set = function(_, val)
-                    if EpicTipDB then EpicTipDB.allowRestrictedCosmetics = val end
-                    if ET and ET.SaveConfig then ET:SaveConfig() end
+                    EpicTipDB.allowRestrictedCosmetics = val
                 end,
             },
             hideInCombat = {
@@ -63,11 +65,10 @@ function ET.UI.Config.GetGeneralConfig()
                 desc = L["Hide all tooltips during combat"],
                 type = "toggle",
                 order = 5,
-                disabled = function() return not (EpicTipDB and EpicTipDB.enabled) end,
-                get = function() return EpicTipDB and EpicTipDB.hideInCombat end,
-                set = function(_, val) 
-                    if EpicTipDB then EpicTipDB.hideInCombat = val end
-                    if ET and ET.SaveConfig then ET:SaveConfig() end
+                disabled = Disabled,
+                get = function() return EpicTipDB.hideInCombat end,
+                set = function(_, val)
+                    EpicTipDB.hideInCombat = val
                 end,
             },
             anchoring = {
@@ -75,17 +76,16 @@ function ET.UI.Config.GetGeneralConfig()
                 desc = L["Choose how tooltips are positioned relative to your cursor"],
                 type = "select",
                 order = 6,
-                disabled = function() return not (EpicTipDB and EpicTipDB.enabled) end,
+                disabled = Disabled,
                 values = {
                     ["default"] = L["Default (WoW Default)"],
                     ["mouse"] = L["Follow Mouse Cursor"],
                     ["smart"] = L["Smart Positioning"],
                     ["fixed"] = L["Fixed Position"]
                 },
-                get = function() return EpicTipDB and EpicTipDB.anchoring end,
+                get = function() return EpicTipDB.anchoring end,
                 set = function(_, val)
-                    if EpicTipDB then EpicTipDB.anchoring = val end
-                    if ET and ET.SaveConfig then ET:SaveConfig() end
+                    EpicTipDB.anchoring = val
                 end,
             },
             fixedAnchorPoint = {
@@ -93,8 +93,8 @@ function ET.UI.Config.GetGeneralConfig()
                 desc = L["Choose which corner or edge of the screen to anchor the tooltip to"],
                 type = "select",
                 order = 6.1,
-                hidden = function() return not EpicTipDB or EpicTipDB.anchoring ~= "fixed" end,
-                disabled = function() return not (EpicTipDB and EpicTipDB.enabled) end,
+                hidden = NotFixed,
+                disabled = Disabled,
                 values = {
                     ["TOPLEFT"] = "Top Left",
                     ["TOP"] = "Top",
@@ -106,10 +106,9 @@ function ET.UI.Config.GetGeneralConfig()
                     ["BOTTOM"] = "Bottom",
                     ["BOTTOMRIGHT"] = "Bottom Right",
                 },
-                get = function() return EpicTipDB and EpicTipDB.fixedAnchorPoint end,
+                get = function() return EpicTipDB.fixedAnchorPoint end,
                 set = function(_, val)
-                    if EpicTipDB then EpicTipDB.fixedAnchorPoint = val end
-                    if ET and ET.SaveConfig then ET:SaveConfig() end
+                    EpicTipDB.fixedAnchorPoint = val
                 end,
             },
             fixedAnchorX = {
@@ -120,12 +119,11 @@ function ET.UI.Config.GetGeneralConfig()
                 min = -800,
                 max = 800,
                 step = 1,
-                hidden = function() return not EpicTipDB or EpicTipDB.anchoring ~= "fixed" end,
-                disabled = function() return not (EpicTipDB and EpicTipDB.enabled) end,
-                get = function() return EpicTipDB and EpicTipDB.fixedAnchorX end,
+                hidden = NotFixed,
+                disabled = Disabled,
+                get = function() return EpicTipDB.fixedAnchorX end,
                 set = function(_, val)
-                    if EpicTipDB then EpicTipDB.fixedAnchorX = val end
-                    if ET and ET.SaveConfig then ET:SaveConfig() end
+                    EpicTipDB.fixedAnchorX = val
                 end,
             },
             fixedAnchorY = {
@@ -136,12 +134,11 @@ function ET.UI.Config.GetGeneralConfig()
                 min = -800,
                 max = 800,
                 step = 1,
-                hidden = function() return not EpicTipDB or EpicTipDB.anchoring ~= "fixed" end,
-                disabled = function() return not (EpicTipDB and EpicTipDB.enabled) end,
-                get = function() return EpicTipDB and EpicTipDB.fixedAnchorY end,
+                hidden = NotFixed,
+                disabled = Disabled,
+                get = function() return EpicTipDB.fixedAnchorY end,
                 set = function(_, val)
-                    if EpicTipDB then EpicTipDB.fixedAnchorY = val end
-                    if ET and ET.SaveConfig then ET:SaveConfig() end
+                    EpicTipDB.fixedAnchorY = val
                 end,
             },
             showAnchorFrame = {
@@ -149,12 +146,10 @@ function ET.UI.Config.GetGeneralConfig()
                 desc = L["Show a draggable anchor to visually position the tooltip"],
                 type = "execute",
                 order = 6.4,
-                hidden = function() return not EpicTipDB or EpicTipDB.anchoring ~= "fixed" end,
-                disabled = function() return not (EpicTipDB and EpicTipDB.enabled) end,
+                hidden = NotFixed,
+                disabled = Disabled,
                 func = function()
-                    if ET.TooltipAnchoring then
-                        ET.TooltipAnchoring:ShowAnchorFrame()
-                    end
+                    ET.TooltipAnchoring:ShowAnchorFrame()
                 end,
             },
             enableInspect = {
@@ -162,11 +157,10 @@ function ET.UI.Config.GetGeneralConfig()
                 desc = L["Allow addon to inspect other players for detailed information"],
                 type = "toggle",
                 order = 7,
-                disabled = function() return not (EpicTipDB and EpicTipDB.enabled) end,
-                get = function() return EpicTipDB and EpicTipDB.enableInspect end,
-                set = function(_, val) 
-                    if EpicTipDB then EpicTipDB.enableInspect = val end
-                    if ET and ET.SaveConfig then ET:SaveConfig() end
+                disabled = Disabled,
+                get = function() return EpicTipDB.enableInspect end,
+                set = function(_, val)
+                    EpicTipDB.enableInspect = val
                 end,
             },
         }

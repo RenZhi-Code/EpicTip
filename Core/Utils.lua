@@ -1,6 +1,5 @@
 local addonName, ET = ...
 
--- Cached globals for performance
 local GetInspectSpecialization = C_SpecializationInfo and C_SpecializationInfo.GetInspectSpecialization or GetInspectSpecialization
 local GetSpecialization = C_SpecializationInfo and C_SpecializationInfo.GetSpecialization or GetSpecialization
 local GetSpecializationInfo = C_SpecializationInfo and C_SpecializationInfo.GetSpecializationInfo or GetSpecializationInfo
@@ -10,298 +9,168 @@ local UnitGUID = UnitGUID
 local UnitIsPlayer = UnitIsPlayer
 local CanInspect = CanInspect
 local InCombatLockdown = InCombatLockdown
-local UpdateAddOnMemoryUsage = UpdateAddOnMemoryUsage
-local GetAddOnMemoryUsage = GetAddOnMemoryUsage
+local IsSecret = ET.IsSecret
 
--- Enhanced inspection throttling configuration
-local INSPECT_THROTTLE = 1.0 -- Increased from 0.5 to reduce API calls
-local INSPECT_CLEANUP_INTERVAL = 30 -- Clean up old entries every 30 seconds
-local MAX_PENDING_INSPECTS = 50 -- Limit pending inspects to prevent memory bloat
+local INSPECT_THROTTLE = 1.0
+local MAX_PENDING_INSPECTS = 50
 
--- Utils Mixin (following Blizzard standards)
-EpicTipUtilsMixin = {}
+-- the unit token a tooltip is showing, or nil
+function ET.SafeGetUnit(tooltip)
+    if not tooltip or not tooltip.GetUnit then return nil end
+    local ok, _, unit = pcall(tooltip.GetUnit, tooltip)
+    if not ok or not unit or IsSecret(unit) then return nil end
+    return unit
+end
 
-function EpicTipUtilsMixin:OnLoad()
-    -- Enhanced inspection tracking with cleanup
-    self.pendingInspects = {}
-    self.inspectCount = 0
-    self.lastCleanup = GetTime()
-    self:InitializeStaticData()
+-- true if the tooltip shows a spell; GetSpell returns name, rank, id
+function ET.TooltipHasSpell(tooltip)
+    if not tooltip or not tooltip.GetSpell then return false end
+    local ok, spellName, _, spellId = pcall(tooltip.GetSpell, tooltip)
+    if not ok then return false end
+    if spellId and not IsSecret(spellId) then return true end
+    if spellName and not IsSecret(spellName) then return true end
+    return false
+end
 
-    -- Start cleanup timer for inspection throttling
-    -- C_Timer is available in Retail and most Classic versions, but check for safety
-    if C_Timer and C_Timer.NewTicker then
-        self.cleanupTimer = C_Timer.NewTicker(INSPECT_CLEANUP_INTERVAL, function()
-            self:CleanupInspectCache()
-        end)
+-- left and right font strings for a tooltip line; found ones are cached, missing
+-- ones are looked up again because blizzard creates lines as they are needed
+local lineCache = setmetatable({}, { __mode = "k" })
+
+function ET.GetTooltipLines(tooltip, i)
+    local cache = lineCache[tooltip]
+    if not cache then
+        cache = { left = {}, right = {} }
+        lineCache[tooltip] = cache
     end
+    local left, right = cache.left[i], cache.right[i]
+    if not left or not right then
+        local name = tooltip:GetName()
+        if not name then return nil, nil end
+        left = left or _G[name .. "TextLeft" .. i]
+        right = right or _G[name .. "TextRight" .. i]
+        cache.left[i], cache.right[i] = left, right
+    end
+    return left, right
 end
 
-function EpicTipUtilsMixin:InitializeStaticData()
-    -- Class and role icons are now generated dynamically
-    -- No static data initialization needed - saves ~100KB of memory
-end
+local Utils = {
+    pendingInspects = {},
+    inspectCount = 0,
+}
+ET.Utils = Utils
 
-function EpicTipUtilsMixin:GetSpec(unit)
-    if not unit then return "" end
-    if ET.APICompatibility.isForever then return ET.ForeverTalents.GetSpec(unit) end
-
+-- own spec when inspect data isn't there yet
+local function GetSpecID(unit)
     local specID = GetInspectSpecialization and GetInspectSpecialization(unit)
-    if ET.IsSecret(specID) then return "" end
-
-    -- Fallback for self or when inspect data not yet available
+    if IsSecret(specID) then return nil end
     if (not specID or specID == 0) and UnitIsUnit(unit, "player") then
         local idx = GetSpecialization and GetSpecialization()
         if idx then
             specID = GetSpecializationInfo and GetSpecializationInfo(idx)
         end
     end
+    if specID and specID ~= 0 then return specID end
+end
 
-    if specID and specID ~= 0 and GetSpecializationInfoByID then
+function Utils:GetSpec(unit)
+    if not unit then return "" end
+    if ET.APICompatibility.isForever then return ET.ForeverTalents.GetSpec(unit) end
+
+    local specID = GetSpecID(unit)
+    if specID and GetSpecializationInfoByID then
         local _, name = GetSpecializationInfoByID(specID)
         return name or ""
     end
     return ""
 end
 
-function EpicTipUtilsMixin:GetRole(unit)
+local ROLE_NAMES = { TANK = "Tank", HEALER = "Healer", DAMAGER = "DPS" }
+
+function Utils:GetRole(unit)
     if not unit then return "" end
     if ET.APICompatibility.isForever then
         local role = UnitGroupRolesAssigned(unit)
-        if ET.IsSecret(role) then return "" end
-        return role == "TANK" and "Tank" or role == "HEALER" and "Healer" or role == "DAMAGER" and "DPS" or ""
+        if IsSecret(role) then return "" end
+        return ROLE_NAMES[role] or ""
     end
 
-    local specID = GetInspectSpecialization and GetInspectSpecialization(unit)
-    if ET.IsSecret(specID) then return "" end
-
-    -- Fallback for self or when inspect data not yet available
-    if (not specID or specID == 0) and UnitIsUnit(unit, "player") then
-        local idx = GetSpecialization and GetSpecialization()
-        if idx then
-            specID = GetSpecializationInfo and GetSpecializationInfo(idx)
-        end
-    end
-
-    if specID and specID ~= 0 and GetSpecializationInfoByID then
+    local specID = GetSpecID(unit)
+    if specID and GetSpecializationInfoByID then
         local _, _, _, _, role = GetSpecializationInfoByID(specID)
-        if role == "TANK"    then return "Tank"
-        elseif role == "HEALER"  then return "Healer"
-        elseif role == "DAMAGER" then return "DPS"
-        end
+        return ROLE_NAMES[role] or ""
     end
     return ""
 end
 
-function EpicTipUtilsMixin:CanInspectThrottled(unit)
-    if not EpicTipDB or not EpicTipDB.enableInspect then
-        return false
-    end
+function Utils:CanInspectThrottled(unit)
+    if not EpicTipDB or not EpicTipDB.enableInspect then return false end
+    if InCombatLockdown() then return false end
+    if not UnitIsPlayer(unit) then return false end
+    -- range check first, classic prints "too far away" otherwise
+    if not CheckInteractDistance(unit, 1) then return false end
+    if not CanInspect(unit) then return false end
 
-    if InCombatLockdown() then
-        return false
-    end
-
-    if not UnitIsPlayer(unit) then
-        return false
-    end
-
-    -- Check if unit is in inspection range BEFORE calling CanInspect
-    -- This prevents "too far away" errors in Classic/Era
-    -- CheckInteractDistance(unit, 1) = ~28 yards (inspect range)
-    if not CheckInteractDistance(unit, 1) then
-        return false
-    end
-
-    if not CanInspect(unit) then
-        return false
-    end
-    
-    local currentTime = GetTime()
     local guid = UnitGUID(unit)
-    
-    if ET.IsSecret(guid) or not guid then
-        return false
-    end
-    
-    -- Check if we've hit the maximum pending inspects limit
+    if not guid or IsSecret(guid) then return false end
+
     if self.inspectCount >= MAX_PENDING_INSPECTS then
         self:CleanupInspectCache()
-        if self.inspectCount >= MAX_PENDING_INSPECTS then
-            return false -- Still at limit after cleanup
-        end
+        if self.inspectCount >= MAX_PENDING_INSPECTS then return false end
     end
-    
-    -- Check throttling
-    if self.pendingInspects[guid] then
-        if currentTime - self.pendingInspects[guid] < INSPECT_THROTTLE then
-            return false
-        end
-    end
-    
+
+    local last = self.pendingInspects[guid]
+    if last and GetTime() - last < INSPECT_THROTTLE then return false end
     return true
 end
 
--- Enhanced cleanup function for inspection cache
-function EpicTipUtilsMixin:CleanupInspectCache()
-    local currentTime = GetTime()
-    local cleanupThreshold = currentTime - (INSPECT_THROTTLE * 2) -- Clean entries older than 2x throttle time
-    
+function Utils:CleanupInspectCache()
+    local cutoff = GetTime() - INSPECT_THROTTLE * 2
     for guid, timestamp in pairs(self.pendingInspects) do
-        if timestamp < cleanupThreshold then
+        if timestamp < cutoff then
             self.pendingInspects[guid] = nil
             self.inspectCount = self.inspectCount - 1
         end
     end
-    
-    self.lastCleanup = currentTime
-    
-    if EpicTipDB and EpicTipDB.debugMode then
-        print("EpicTip: Cleaned up inspection cache, remaining entries:", self.inspectCount)
-    end
 end
 
--- Track inspection requests
-function EpicTipUtilsMixin:TrackInspectRequest(guid)
-    if ET.IsSecret(guid) or not guid then return end
-    if guid and not self.pendingInspects[guid] then
+function Utils:TrackInspectRequest(guid)
+    if not guid or IsSecret(guid) then return end
+    if not self.pendingInspects[guid] then
         self.inspectCount = self.inspectCount + 1
     end
     self.pendingInspects[guid] = GetTime()
 end
 
-function EpicTipUtilsMixin:GetClassIcon(classFileName)
+function Utils:ClearPendingInspects()
+    wipe(self.pendingInspects)
+    self.inspectCount = 0
+end
+
+local CLASS_ICON = "|T%s:16:16:0:0:64:64:4:60:4:60|t"
+local CLASS_ICON_PATH = "|TInterface\\Icons\\ClassIcon_%s:16:16:0:0:64:64:4:60:4:60|t"
+
+function Utils:GetClassIcon(classFileName)
     if not classFileName or classFileName == "" then
         return "|TInterface\\Icons\\INV_Misc_QuestionMark:16:16:0:0:64:64:4:60:4:60|t"
     end
-    
-    -- Generate class icon dynamically using the classFileName pattern
-    -- This saves ~100KB by not storing all class icons in memory
     if classFileName == "DEATHKNIGHT" then
-        return "|TInterface\\Icons\\ClassIcon_DeathKnight:16:16:0:0:64:64:4:60:4:60|t"
+        return CLASS_ICON_PATH:format("DeathKnight")
     elseif classFileName == "DEMONHUNTER" then
-        return "|TInterface\\Icons\\ClassIcon_DemonHunter:16:16:0:0:64:64:4:60:4:60|t"
-    else
-        -- Use Blizzard's native class icon system when available
-        if GetClassIcon then
-            local icon = GetClassIcon(classFileName)
-            if icon then
-                return string.format("|T%s:16:16:0:0:64:64:4:60:4:60|t", icon)
-            end
-        end
-        
-        -- Fallback to optimized string formatting
-        local className = string.format("%s%s", classFileName:sub(1,1):upper(), classFileName:sub(2):lower())
-        return string.format("|TInterface\\Icons\\ClassIcon_%s:16:16:0:0:64:64:4:60:4:60|t", className)
+        return CLASS_ICON_PATH:format("DemonHunter")
     end
-end
-
-function EpicTipUtilsMixin:GetRoleIcon(role)
-    -- Generate role icons dynamically instead of storing static table
-    -- This saves memory and follows WoW's standard coordinate system
-    if role == "Tank" then
-        return "|TInterface\\LFGFrame\\UI-LFG-ICON-PORTRAITROLES:16:16:0:0:64:64:0:19:22:41|t"
-    elseif role == "Healer" then
-        return "|TInterface\\LFGFrame\\UI-LFG-ICON-PORTRAITROLES:16:16:0:0:64:64:20:39:1:20|t"
-    elseif role == "DPS" then
-        return "|TInterface\\LFGFrame\\UI-LFG-ICON-PORTRAITROLES:16:16:0:0:64:64:20:39:22:41|t"
-    else
-        return ""
+    if GetClassIcon then
+        local icon = GetClassIcon(classFileName)
+        if icon then return CLASS_ICON:format(icon) end
     end
+    return CLASS_ICON_PATH:format(classFileName:sub(1, 1):upper() .. classFileName:sub(2):lower())
 end
 
-function EpicTipUtilsMixin:ClearPendingInspects()
-    -- Use efficient table.wipe instead of creating new table
-    table.wipe(self.pendingInspects)
-end
-
-function EpicTipUtilsMixin:OnCombatStart()
-    self:ClearPendingInspects()
-end
-
-function EpicTipUtilsMixin:OnTargetChanged()
-    self:ClearPendingInspects()
-end
-
--- Memory debugging utilities
-function EpicTipUtilsMixin:GetMemoryUsage()
-    UpdateAddOnMemoryUsage()
-    return GetAddOnMemoryUsage("EpicTip")
-end
-
-function EpicTipUtilsMixin:PrintMemoryUsage()
-    local usage = self:GetMemoryUsage()
-    print(string.format("|cFFFF0000Epic|r|cFF33CCFFTip|r Memory Usage: %.2f KB", usage))
-end
-
--- Cleanup function for proper timer management
-function EpicTipUtilsMixin:Cleanup()
-    if self.cleanupTimer then
-        self.cleanupTimer:Cancel()
-        self.cleanupTimer = nil
-    end
-    if self.pendingInspects then
-        wipe(self.pendingInspects)
-        self.inspectCount = 0
-    end
-end
-
--- Create and initialize the Utils instance
-ET.Utils = Mixin({}, EpicTipUtilsMixin)
-ET.Utils:OnLoad()
-
--- MEDIUM-01: Compact Module Registry (integrated into Utils)
-ET.ModuleRegistry = {
-    modules = {},
-    
-    RegisterModule = function(self, name, module, deps)
-        if name and module then
-            self.modules[name] = { module = module, deps = deps or {}, ready = false }
-            return true
-        end
-        return false
-    end,
-    
-    GetModule = function(self, name)
-        local moduleData = self.modules[name]
-        return moduleData and moduleData.module or nil
-    end,
-    
-    SafeCall = function(self, name, funcName, ...)
-        local module = self:GetModule(name)
-        if module and module[funcName] then
-            local success, result = pcall(module[funcName], ...)
-            return success, result
-        end
-        return false, "Module or function not found"
-    end,
-    
-    InitializeAllModules = function(self)
-        local count = 0
-        for name, data in pairs(self.modules) do
-            if not data.ready and data.module.Initialize then
-                local success = pcall(data.module.Initialize)
-                if success then
-                    data.ready = true
-                    count = count + 1
-                end
-            end
-        end
-        return count
-    end,
-    
-    PrintStatus = function(self)
-        print("|cFFFF0000Epic|r|cFF33CCFFTip|r Module Registry Status")
-        for name, data in pairs(self.modules) do
-            local status = data.ready and "|cFF00FF00Ready|r" or "|cFFFF0000Not Ready|r"
-            print(string.format("  %s: %s", name, status))
-        end
-    end,
-    
-    SafeAccessors = {
-        GetTooltipModule = function() return ET.ModuleRegistry:GetModule("Tooltip") end,
-        GetMemoryPoolModule = function() return ET.ModuleRegistry:GetModule("MemoryPool") end,
-        GetUtilsModule = function() return ET.Utils end,
-        GetConfigModule = function() return ET.ModuleRegistry:GetModule("Config") end
-    }
+local ROLE_ICONS = {
+    Tank = "|TInterface\\LFGFrame\\UI-LFG-ICON-PORTRAITROLES:16:16:0:0:64:64:0:19:22:41|t",
+    Healer = "|TInterface\\LFGFrame\\UI-LFG-ICON-PORTRAITROLES:16:16:0:0:64:64:20:39:1:20|t",
+    DPS = "|TInterface\\LFGFrame\\UI-LFG-ICON-PORTRAITROLES:16:16:0:0:64:64:20:39:22:41|t",
 }
+
+function Utils:GetRoleIcon(role)
+    return ROLE_ICONS[role] or ""
+end
